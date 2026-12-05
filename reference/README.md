@@ -2,6 +2,8 @@
 
 Place your extracted DriveU reverse-engineering notes, screen breakdowns, and feature findings here so we can analyze UX patterns and plan DrivePro's features systematically.
 
+> **Target Mapping:** `DriveU Partner.apk` ([driveu-partner/](file:///d:/Drive%20U/reference/driveu-partner/README.md)) is the direct reference for **[`app-driver/`](file:///d:/Drive%20U/app-driver/)**. See [DRIVEPRO_REFERENCE_PLAYBOOK.md](file:///d:/Drive%20U/reference/DRIVEPRO_REFERENCE_PLAYBOOK.md) for the complete start-to-end build plan.
+
 ## How to Organize Content Here
 
 * `ui-flows/` — Screen-by-screen navigation maps, booking form field lists, status steppers, and edge-case notes.
