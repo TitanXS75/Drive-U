@@ -1,0 +1,31 @@
+DrivePro — How to Run All Three
+=================================
+
+Prerequisites:
+- Node.js >= 20 and npm >= 10
+- Install dependencies once from the root folder:
+  npm install
+
+Optional (for live Supabase backend):
+- Copy keys from .env.example into:
+  - website/.env      (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY)
+  - app-client/.env   (EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY)
+  - app-driver/.env   (EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY)
+
+Run from the root folder (d:\Drive U) in separate terminals:
+
+1. Website (React + Vite):
+   npm run dev:web
+
+2. Customer App (Expo - iOS / Android / Web):
+   npm run dev:client
+   (Press 'a' for Android, 'i' for iOS, or 'w' for Web in Expo)
+
+3. Driver App (Expo - iOS / Android / Web):
+   npm run dev:driver
+   (Press 'a' for Android, 'i' for iOS, or 'w' for Web in Expo)
+
+Useful Checks:
+- Typecheck all workspaces: npm run typecheck
+- Run shared tests:         npm test
+- Build website:            npm run build:web
