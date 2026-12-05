@@ -1,436 +1,621 @@
-import { BRAND_CONFIG, DESIGN_TOKENS } from "@drivepro/shared";
+import { useEffect, useState } from "react";
+import {
+  BOOKING_STATUS_LABELS,
+  BRAND_CONFIG,
+  type BookingStatus,
+  type ServiceType
+} from "@drivepro/shared";
 
-const SERVICES = [
+const HERO_WORKFLOWS: Record<
+  ServiceType,
   {
-    tag: "Personal Vehicle",
-    accent: DESIGN_TOKENS.colors.accent,
-    title: "Driver for My Car",
-    description:
-      "Book a verified professional driver to drive your own vehicle across Pune — one-way or round trip, immediate or scheduled.",
-    points: [
-      "One-way drops (e.g. home to Pune Airport) or round trips",
-      "Immediate dispatch or scheduled date & time",
-      "Upfront fare estimate before you confirm",
-      "Direct phone call with your assigned driver"
+    label: string;
+    badge: string;
+    steps: Array<{ num: string; title: string; detail: string }>;
+  }
+> = {
+  driver_for_my_car: {
+    label: "Driver for My Car",
+    badge: "One-Way or Round Trip · Immediate or Scheduled",
+    steps: [
+      {
+        num: "01",
+        title: "Enter Pickup & Destination",
+        detail: "Choose one-way drop (e.g. Wakad to Pune Airport) or round trip."
+      },
+      {
+        num: "02",
+        title: "Upfront Pune Fare Estimate",
+        detail: "Calculated transparently from active distance & timing rules."
+      },
+      {
+        num: "03",
+        title: "Verified Driver Dispatched",
+        detail: "Receive driver name, phone number, and live milestone updates."
+      }
     ]
   },
-  {
-    tag: "Dealership Handover",
-    accent: DESIGN_TOKENS.colors.secondary,
-    title: "New Vehicle Showroom Delivery",
-    description:
-      "Bought a new car and need it safely driven home from the showroom? A vetted driver handles collection and delivery with photo records.",
-    points: [
-      "Dedicated showroom pickup & customer delivery workflow",
-      "Mandatory vehicle photos at showroom collection",
-      "Mandatory vehicle photos & handover notes at delivery",
-      "Clear status updates from collection to doorstep"
+  showroom_delivery: {
+    label: "Showroom Delivery",
+    badge: "Dealership Pickup · Collection & Delivery Photos",
+    steps: [
+      {
+        num: "01",
+        title: "Share Showroom & Vehicle Details",
+        detail: "Add showroom address, vehicle make/model, transmission & delivery time."
+      },
+      {
+        num: "02",
+        title: "Collection Photos at Dealership",
+        detail: "Driver confirms collection and uploads vehicle photos before driving."
+      },
+      {
+        num: "03",
+        title: "Doorstep Handover & Notes",
+        detail: "Delivery photos & handover notes recorded upon arrival at your address."
+      }
     ]
+  }
+};
+
+const LIFECYCLE_DETAILS: Array<{
+  status: BookingStatus;
+  actor: string;
+  summary: string;
+}> = [
+  {
+    status: "request_submitted",
+    actor: "Customer",
+    summary: "Customer submits pickup, destination, timing, and reviews the upfront fare estimate."
+  },
+  {
+    status: "driver_assigned",
+    actor: "Operations Admin",
+    summary: "Admin reviews the request and assigns an approved, online Pune driver."
+  },
+  {
+    status: "driver_accepted",
+    actor: "Driver",
+    summary: "Driver accepts the assignment; customer receives driver contact details and push alert."
+  },
+  {
+    status: "driver_on_the_way",
+    actor: "Driver",
+    summary: "Driver is en route to your pickup point or vehicle dealership."
+  },
+  {
+    status: "driver_arrived",
+    actor: "Driver",
+    summary: "Driver has arrived at the pickup location or showroom."
+  },
+  {
+    status: "vehicle_collected",
+    actor: "Driver (Showroom Only)",
+    summary: "Driver confirms showroom collection and uploads mandatory collection photos."
+  },
+  {
+    status: "trip_started",
+    actor: "Driver",
+    summary: "Journey has started in the customer's vehicle."
+  },
+  {
+    status: "trip_completed",
+    actor: "Driver",
+    summary: "Trip finished or showroom vehicle handed over with delivery photos and notes."
   }
 ];
 
-const WORKFLOW_STEPS = [
+const FAQS = [
   {
-    step: "01",
-    title: "Choose Your Service",
-    text: "Select Driver for My Car or New Vehicle Showroom Delivery and enter your pickup and destination."
+    q: "Do you provide a cab or taxi with the driver?",
+    a: `No. ${BRAND_CONFIG.appName} is strictly a driver-on-demand service. Our verified drivers travel to your location and drive your own personal or newly purchased vehicle.`
   },
   {
-    step: "02",
-    title: "Review Upfront Estimate",
-    text: "See the estimated Pune fare based on distance, trip type, and timing before submitting."
+    q: "How does New Vehicle Showroom Delivery work?",
+    a: "You enter the showroom address, vehicle make/model, and your delivery address. An approved driver coordinates collection at the showroom, captures mandatory photos at both collection and delivery, and records handover notes."
   },
   {
-    step: "03",
-    title: "Verified Driver Assigned",
-    text: "Operations assigns an approved, available driver. Receive instant push updates and driver contact details."
+    q: "Are drivers verified before they can accept bookings?",
+    a: "Yes. Every driver uploads their driving licence and identity documents during onboarding. Operations manually reviews and approves each driver before they can go online."
   },
   {
-    step: "04",
-    title: "Safe Trip & Handover",
-    text: "Track every milestone from Driver on the Way to Completed — with collection and delivery photos for showroom jobs."
+    q: "Which mobile platforms are supported?",
+    a: `${BRAND_CONFIG.appName} is built for both iOS and Android across the Customer App and Driver App, backed by a unified Pune operations console.`
   }
 ];
 
-const PUNE_AREAS = [
+const CORRIDORS = [
   "Wakad",
   "Hinjewadi",
   "Baner",
   "Kothrud",
+  "Koregaon Park",
   "Viman Nagar",
   "Kharadi",
-  "Koregaon Park",
   "Pune Airport"
 ];
 
 export default function App() {
+  const [heroService, setHeroService] = useState<ServiceType>("driver_for_my_car");
+  const [activeStatus, setActiveStatus] = useState<BookingStatus>("request_submitted");
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("visible");
+          }
+        });
+      },
+      { threshold: 0.12 }
+    );
+    document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
+  const currentHero = HERO_WORKFLOWS[heroService];
+  const currentLifecycle =
+    LIFECYCLE_DETAILS.find((l) => l.status === activeStatus) ?? LIFECYCLE_DETAILS[0]!;
+
   return (
-    <div style={{ minHeight: "100vh", background: DESIGN_TOKENS.colors.background }}>
-      {/* Sticky Top Navbar */}
-      <header
-        style={{
-          position: "sticky",
-          top: 0,
-          zIndex: 20,
-          background: "rgba(248, 250, 252, 0.9)",
-          backdropFilter: "blur(10px)",
-          borderBottom: `1px solid ${DESIGN_TOKENS.colors.border}`
-        }}
-      >
-        <div
-          style={{
-            maxWidth: 1120,
-            margin: "0 auto",
-            padding: "16px 24px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 16
-          }}
-        >
-          <a href="#top" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 8,
-                background: DESIGN_TOKENS.colors.primary,
-                color: "#FFFFFF",
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontWeight: 700,
-                fontSize: 15
-              }}
-            >
-              D
-            </span>
-            <span style={{ fontSize: 18, fontWeight: 700, color: DESIGN_TOKENS.colors.primary }}>
-              {BRAND_CONFIG.appName}
-            </span>
+    <div>
+      {/* Sticky Glass Navbar */}
+      <header className="site-header">
+        <div className="container nav-inner">
+          <a href="#top" className="brand-mark">
+            <span className="brand-badge">D</span>
+            <span>{BRAND_CONFIG.appName}</span>
           </a>
 
-          <nav style={{ display: "flex", alignItems: "center", gap: 24, flexWrap: "wrap" }}>
+          <nav className="nav-links">
             <a href="#services" className="nav-link">
               Services
             </a>
-            <a href="#how-it-works" className="nav-link">
-              How It Works
+            <a href="#lifecycle" className="nav-link">
+              Lifecycle
             </a>
             <a href="#about" className="nav-link">
               About
             </a>
-            <a href="#platforms" className="nav-link">
-              Apps
+            <a href="#faq" className="nav-link">
+              FAQ
             </a>
           </nav>
+
+          <span className="nav-pill">iOS · Android · Pune</span>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section
-        id="top"
-        style={{
-          maxWidth: 1120,
-          margin: "0 auto",
-          padding: "72px 24px 64px",
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
-          gap: 40,
-          alignItems: "center"
-        }}
-      >
-        <div>
-          <span
-            style={{
-              display: "inline-block",
-              padding: "6px 12px",
-              borderRadius: 999,
-              background: "#DCFCE7",
-              color: "#166534",
-              fontSize: 12,
-              fontWeight: 600,
-              letterSpacing: "0.04em",
-              textTransform: "uppercase"
-            }}
-          >
-            Serving {BRAND_CONFIG.defaultCity}, {BRAND_CONFIG.defaultState}
-          </span>
+      {/* Editorial Dark Hero */}
+      <section id="top" className="hero-section">
+        <div className="hero-grid-bg" />
+        <div className="hero-glow" />
 
-          <h1
-            style={{
-              margin: "18px 0 16px",
-              fontSize: "clamp(32px, 5vw, 48px)",
-              lineHeight: 1.12,
-              fontWeight: 800,
-              letterSpacing: "-0.025em",
-              color: DESIGN_TOKENS.colors.primary
-            }}
-          >
-            Verified professional drivers for your own car.
-          </h1>
-
-          <p
-            style={{
-              margin: "0 0 28px",
-              fontSize: 17,
-              lineHeight: 1.65,
-              color: DESIGN_TOKENS.colors.textSecondary,
-              maxWidth: 540
-            }}
-          >
-            {BRAND_CONFIG.appName} is not a cab service — we do not supply vehicles. Hire a vetted
-            driver who comes to you to drive your personal car, or safely deliver your newly
-            purchased vehicle from the showroom to your doorstep.
-          </p>
-
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-            <a href="#services" className="btn-primary">
-              Explore Services
-            </a>
-            <a href="#how-it-works" className="btn-outline">
-              See How It Works
-            </a>
-          </div>
-        </div>
-
-        <div
-          style={{
-            background: DESIGN_TOKENS.colors.primary,
-            color: "#FFFFFF",
-            borderRadius: 20,
-            padding: 32,
-            display: "flex",
-            flexDirection: "column",
-            gap: 20
-          }}
-        >
-          <div style={{ fontSize: 12, color: "#94A3B8", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-            Two Dedicated Services · One Platform
-          </div>
-
-          <div style={{ borderLeft: `3px solid ${DESIGN_TOKENS.colors.accent}`, paddingLeft: 14 }}>
-            <div style={{ fontSize: 16, fontWeight: 700 }}>Driver for My Car</div>
-            <div style={{ fontSize: 13, color: "#CBD5E1", marginTop: 4, lineHeight: 1.5 }}>
-              Daily commutes, airport drops, late evenings, or round trips in the comfort of your
-              own vehicle.
-            </div>
-          </div>
-
-          <div style={{ borderLeft: `3px solid ${DESIGN_TOKENS.colors.secondary}`, paddingLeft: 14 }}>
-            <div style={{ fontSize: 16, fontWeight: 700 }}>New Vehicle Showroom Delivery</div>
-            <div style={{ fontSize: 13, color: "#CBD5E1", marginTop: 4, lineHeight: 1.5 }}>
-              Showroom collection and home delivery with mandatory collection &amp; delivery photo
-              documentation.
-            </div>
-          </div>
-
-          <div
-            style={{
-              marginTop: 4,
-              paddingTop: 16,
-              borderTop: "1px solid rgba(255,255,255,0.12)",
-              fontSize: 13,
-              color: "#94A3B8"
-            }}
-          >
-            Available on iOS &amp; Android · Manual &amp; Automatic vehicle specialists
-          </div>
-        </div>
-      </section>
-
-      {/* Intro / Services Section */}
-      <section id="services" style={{ maxWidth: 1120, margin: "0 auto", padding: "56px 24px" }}>
-        <div style={{ maxWidth: 620, marginBottom: 32 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: DESIGN_TOKENS.colors.accent, textTransform: "uppercase", letterSpacing: "0.08em" }}>
-            Services
-          </div>
-          <h2 style={{ margin: "8px 0 10px", fontSize: 30, fontWeight: 700, letterSpacing: "-0.02em" }}>
-            Built for two distinct driving needs
-          </h2>
-          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6, color: DESIGN_TOKENS.colors.textSecondary }}>
-            Every trip type has its own booking form, driver checklist, and status workflow so
-            nothing is treated like a generic ride.
-          </p>
-        </div>
-
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
-            gap: 24
-          }}
-        >
-          {SERVICES.map((svc) => (
-            <div key={svc.title} className="feature-card">
-              <span
-                style={{
-                  display: "inline-block",
-                  fontSize: 11,
-                  fontWeight: 700,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.06em",
-                  color: svc.accent
-                }}
-              >
-                {svc.tag}
-              </span>
-              <h3 style={{ margin: "10px 0 10px", fontSize: 22, fontWeight: 700 }}>{svc.title}</h3>
-              <p style={{ margin: "0 0 18px", fontSize: 14, lineHeight: 1.6, color: DESIGN_TOKENS.colors.textSecondary }}>
-                {svc.description}
-              </p>
-              <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 8, fontSize: 14, color: DESIGN_TOKENS.colors.textPrimary }}>
-                {svc.points.map((pt) => (
-                  <li key={pt}>{pt}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* How It Works Section */}
-      <section
-        id="how-it-works"
-        style={{
-          background: "#FFFFFF",
-          borderTop: `1px solid ${DESIGN_TOKENS.colors.border}`,
-          borderBottom: `1px solid ${DESIGN_TOKENS.colors.border}`
-        }}
-      >
-        <div style={{ maxWidth: 1120, margin: "0 auto", padding: "64px 24px" }}>
-          <div style={{ maxWidth: 560, marginBottom: 36 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: DESIGN_TOKENS.colors.secondary, textTransform: "uppercase", letterSpacing: "0.08em" }}>
-              Workflow
-            </div>
-            <h2 style={{ margin: "8px 0 10px", fontSize: 30, fontWeight: 700, letterSpacing: "-0.02em" }}>
-              How {BRAND_CONFIG.appName} works
-            </h2>
-            <p style={{ margin: 0, fontSize: 15, color: DESIGN_TOKENS.colors.textSecondary }}>
-              Simple, transparent booking from request to completion.
-            </p>
-          </div>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-              gap: 20
-            }}
-          >
-            {WORKFLOW_STEPS.map((item) => (
-              <div
-                key={item.step}
-                style={{
-                  padding: 22,
-                  borderRadius: 14,
-                  background: DESIGN_TOKENS.colors.background,
-                  border: `1px solid ${DESIGN_TOKENS.colors.border}`
-                }}
-              >
-                <div style={{ fontSize: 13, fontWeight: 700, color: DESIGN_TOKENS.colors.accent }}>
-                  STEP {item.step}
-                </div>
-                <h3 style={{ margin: "8px 0 8px", fontSize: 17, fontWeight: 700 }}>{item.title}</h3>
-                <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6, color: DESIGN_TOKENS.colors.textSecondary }}>
-                  {item.text}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* About & Pune Coverage Section */}
-      <section id="about" style={{ maxWidth: 1120, margin: "0 auto", padding: "64px 24px" }}>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
-            gap: 32,
-            alignItems: "start"
-          }}
-        >
+        <div className="container hero-layout">
           <div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: DESIGN_TOKENS.colors.accent, textTransform: "uppercase", letterSpacing: "0.08em" }}>
-              About {BRAND_CONFIG.appName}
+            <div className="hero-eyebrow">
+              <span className="eyebrow-dot" />
+              Pune Driver-on-Demand &amp; Showroom Delivery
             </div>
-            <h2 style={{ margin: "8px 0 14px", fontSize: 30, fontWeight: 700, letterSpacing: "-0.02em" }}>
-              Your car, your comfort — driven by verified professionals.
-            </h2>
-            <p style={{ margin: "0 0 14px", fontSize: 15, lineHeight: 1.7, color: DESIGN_TOKENS.colors.textSecondary }}>
-              Unlike ride-hailing apps where you sit in someone else’s cab, {BRAND_CONFIG.appName}{" "}
-              sends an approved, licence-verified driver directly to your location to drive your own
-              car.
+
+            <h1 className="hero-title">
+              Your car. <span>Our verified drivers.</span> Zero compromise.
+            </h1>
+
+            <p className="hero-subtitle">
+              {BRAND_CONFIG.appName} sends licence-verified professional drivers directly to your
+              doorstep or dealership. No cabs supplied — just safe, accountable driving for your
+              personal vehicle across {BRAND_CONFIG.defaultCity}.
             </p>
-            <p style={{ margin: 0, fontSize: 15, lineHeight: 1.7, color: DESIGN_TOKENS.colors.textSecondary }}>
-              Every driver goes through document verification before they can accept trips, and
-              operations oversees dispatch, fare transparency, and showroom handovers across{" "}
-              {BRAND_CONFIG.defaultCity}.
-            </p>
+
+            <div className="hero-actions">
+              <a href="#services" className="btn-emerald">
+                Explore Two Services
+                <ArrowRightIcon />
+              </a>
+              <a href="#lifecycle" className="btn-ghost-dark">
+                Inspect Trip Lifecycle
+              </a>
+            </div>
           </div>
 
-          <div className="feature-card">
-            <h3 style={{ margin: "0 0 10px", fontSize: 18, fontWeight: 700 }}>
-              {BRAND_CONFIG.defaultCity} Service Coverage
-            </h3>
-            <p style={{ margin: "0 0 16px", fontSize: 13.5, color: DESIGN_TOKENS.colors.textSecondary }}>
-              Launching across key residential, IT, and dealership corridors in Pune:
-            </p>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {PUNE_AREAS.map((area) => (
-                <span
-                  key={area}
-                  style={{
-                    padding: "6px 12px",
-                    borderRadius: 999,
-                    fontSize: 13,
-                    fontWeight: 500,
-                    background: "#F1F5F9",
-                    color: DESIGN_TOKENS.colors.primary,
-                    border: `1px solid ${DESIGN_TOKENS.colors.border}`
-                  }}
-                >
-                  {area}
-                </span>
+          {/* Interactive Service Switcher Card */}
+          <div className="console-card">
+            <div className="console-tabs">
+              <button
+                type="button"
+                className={`console-tab ${heroService === "driver_for_my_car" ? "active" : ""}`}
+                onClick={() => setHeroService("driver_for_my_car")}
+              >
+                Driver for My Car
+              </button>
+              <button
+                type="button"
+                className={`console-tab ${heroService === "showroom_delivery" ? "active" : ""}`}
+                onClick={() => setHeroService("showroom_delivery")}
+              >
+                Showroom Delivery
+              </button>
+            </div>
+
+            <div
+              style={{
+                fontFamily: "var(--font-mono)",
+                fontSize: 11,
+                color: "#94a3b8",
+                marginBottom: 14
+              }}
+            >
+              {currentHero.badge}
+            </div>
+
+            <div className="console-step-list">
+              {currentHero.steps.map((s) => (
+                <div key={s.num} className="console-step">
+                  <span className="console-step-num">{s.num}</span>
+                  <div>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: "#ffffff" }}>
+                      {s.title}
+                    </div>
+                    <div style={{ fontSize: 12.5, color: "#94a3b8", marginTop: 3, lineHeight: 1.45 }}>
+                      {s.detail}
+                    </div>
+                  </div>
+                </div>
               ))}
             </div>
           </div>
         </div>
       </section>
 
-      {/* Platforms / Footer */}
-      <footer
-        id="platforms"
-        style={{
-          background: DESIGN_TOKENS.colors.primary,
-          color: "#FFFFFF",
-          padding: "48px 24px"
-        }}
-      >
-        <div
-          style={{
-            maxWidth: 1120,
-            margin: "0 auto",
-            display: "flex",
-            flexWrap: "wrap",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 24
-          }}
-        >
-          <div>
-            <div style={{ fontSize: 20, fontWeight: 700 }}>{BRAND_CONFIG.appName}</div>
-            <div style={{ fontSize: 13.5, color: "#94A3B8", marginTop: 6 }}>
-              Customer App (iOS &amp; Android) · Driver App (iOS &amp; Android) · {BRAND_CONFIG.defaultCity},{" "}
-              {BRAND_CONFIG.defaultState}
+      {/* Pune Corridors Marquee */}
+      <div className="corridor-strip">
+        <div className="marquee-track">
+          {[...CORRIDORS, ...CORRIDORS].map((area, idx) => (
+            <span key={`${area}-${idx}`} className="marquee-item">
+              <span className="marquee-dot" />
+              {area}, Pune
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Intro / Services Section */}
+      <section id="services" className="section-pad">
+        <div className="container reveal">
+          <div className="section-label">Two Specialized Services</div>
+          <h2 className="section-heading">Purpose-built for personal &amp; new vehicles</h2>
+          <p className="section-lead">
+            Unlike generic ride apps, {BRAND_CONFIG.appName} separates everyday personal driving from
+            new-car dealership handovers — each with its own booking fields and driver checklist.
+          </p>
+
+          <div className="services-grid">
+            <div className="service-card">
+              <div
+                className="service-icon-box"
+                style={{ background: "rgba(16, 185, 129, 0.12)", color: "#059669" }}
+              >
+                <SteeringIcon />
+              </div>
+              <h3 style={{ margin: "0 0 10px", fontFamily: "var(--font-display)", fontSize: 22 }}>
+                Driver for My Car
+              </h3>
+              <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.65, color: "var(--text-muted)" }}>
+                Hire a vetted driver for airport drops, office commutes, family travel, or late-night
+                returns in the comfort of your own car.
+              </p>
+              <ul className="service-list">
+                <li>
+                  <CheckIcon color="#10b981" />
+                  <span>One-way or round-trip bookings</span>
+                </li>
+                <li>
+                  <CheckIcon color="#10b981" />
+                  <span>Immediate dispatch or scheduled date &amp; time</span>
+                </li>
+                <li>
+                  <CheckIcon color="#10b981" />
+                  <span>Upfront distance-based fare estimate</span>
+                </li>
+                <li>
+                  <CheckIcon color="#10b981" />
+                  <span>Direct call access to your assigned driver</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="service-card">
+              <div
+                className="service-icon-box"
+                style={{ background: "rgba(59, 130, 246, 0.12)", color: "#2563eb" }}
+              >
+                <ShieldCameraIcon />
+              </div>
+              <h3 style={{ margin: "0 0 10px", fontFamily: "var(--font-display)", fontSize: 22 }}>
+                New Vehicle Showroom Delivery
+              </h3>
+              <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.65, color: "var(--text-muted)" }}>
+                Bought a brand-new car in Pune? A trained driver collects it from the dealership and
+                delivers it safely to your address.
+              </p>
+              <ul className="service-list">
+                <li>
+                  <CheckIcon color="#3b82f6" />
+                  <span>Dedicated showroom name, vehicle make &amp; model fields</span>
+                </li>
+                <li>
+                  <CheckIcon color="#3b82f6" />
+                  <span>Mandatory vehicle photos captured at showroom collection</span>
+                </li>
+                <li>
+                  <CheckIcon color="#3b82f6" />
+                  <span>Mandatory vehicle photos &amp; handover notes at delivery</span>
+                </li>
+                <li>
+                  <CheckIcon color="#3b82f6" />
+                  <span>Full photo &amp; status record visible in your booking history</span>
+                </li>
+              </ul>
             </div>
           </div>
-          <div style={{ fontSize: 13, color: "#CBD5E1" }}>
-            Support: {BRAND_CONFIG.supportEmail}
+        </div>
+      </section>
+
+      {/* Interactive Lifecycle Section */}
+      <section id="lifecycle" className="section-pad lifecycle-section">
+        <div className="container reveal">
+          <div className="section-label" style={{ color: "var(--cobalt)" }}>
+            Operational Transparency
+          </div>
+          <h2 className="section-heading">Every milestone tracked end-to-end</h2>
+          <p className="section-lead">
+            Click any stage below to see how customers, drivers, and Pune operations stay in sync
+            from request to handover.
+          </p>
+
+          <div className="lifecycle-grid">
+            <div className="lifecycle-pills">
+              {LIFECYCLE_DETAILS.map((item, idx) => (
+                <button
+                  key={item.status}
+                  type="button"
+                  className={`lifecycle-pill-btn ${activeStatus === item.status ? "active" : ""}`}
+                  onClick={() => setActiveStatus(item.status)}
+                >
+                  <span>
+                    <span
+                      style={{
+                        fontFamily: "var(--font-mono)",
+                        fontSize: 12,
+                        opacity: 0.65,
+                        marginRight: 10
+                      }}
+                    >
+                      0{idx + 1}
+                    </span>
+                    {BOOKING_STATUS_LABELS[item.status]}
+                  </span>
+                  <span style={{ fontSize: 12, opacity: 0.7 }}>{item.actor}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="lifecycle-detail">
+              <div
+                style={{
+                  fontFamily: "var(--font-mono)",
+                  fontSize: 12,
+                  color: "#6ee7b7",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.08em"
+                }}
+              >
+                Updated by: {currentLifecycle.actor}
+              </div>
+              <h3
+                style={{
+                  margin: "12px 0 12px",
+                  fontFamily: "var(--font-display)",
+                  fontSize: 28,
+                  color: "#ffffff"
+                }}
+              >
+                {BOOKING_STATUS_LABELS[currentLifecycle.status]}
+              </h3>
+              <p style={{ margin: "0 0 24px", fontSize: 15.5, lineHeight: 1.65, color: "#cbd5e1" }}>
+                {currentLifecycle.summary}
+              </p>
+
+              <div
+                style={{
+                  padding: 18,
+                  borderRadius: 12,
+                  background: "rgba(255,255,255,0.06)",
+                  border: "1px solid rgba(255,255,255,0.1)",
+                  fontSize: 13,
+                  color: "#94a3b8",
+                  lineHeight: 1.55
+                }}
+              >
+                Every transition is validated on the server, recorded in an immutable audit log, and
+                triggers instant push notifications to both iOS and Android devices.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* About Section */}
+      <section id="about" className="section-pad">
+        <div className="container about-grid reveal">
+          <div>
+            <div className="section-label">About {BRAND_CONFIG.appName}</div>
+            <h2 className="section-heading">Built specifically for car owners in Pune</h2>
+            <p style={{ margin: "0 0 16px", fontSize: 15.5, lineHeight: 1.7, color: "var(--text-muted)" }}>
+              Handing over your personal or brand-new car requires trust, clear accountability, and
+              local operational oversight. {BRAND_CONFIG.appName} combines mobile apps for customers
+              and drivers with a centralized dispatch and verification console.
+            </p>
+            <p style={{ margin: 0, fontSize: 15.5, lineHeight: 1.7, color: "var(--text-muted)" }}>
+              Drivers are manually reviewed before going online, showroom deliveries include photo
+              records at both ends, and fares follow transparent Pune rules set by the operator.
+            </p>
+          </div>
+
+          <div className="pillar-grid">
+            <div className="pillar-card">
+              <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>Manual KYC Gate</div>
+              <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: "var(--text-muted)" }}>
+                Driving licence &amp; ID documents are verified by operations before any driver can
+                go online.
+              </p>
+            </div>
+            <div className="pillar-card">
+              <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>Photo Accountability</div>
+              <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: "var(--text-muted)" }}>
+                Showroom deliveries record collection and delivery photos linked directly to the
+                booking.
+              </p>
+            </div>
+            <div className="pillar-card">
+              <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>iOS &amp; Android</div>
+              <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: "var(--text-muted)" }}>
+                Dedicated Customer and Driver mobile applications built for both platforms.
+              </p>
+            </div>
+            <div className="pillar-card">
+              <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>Clear Pune Fares</div>
+              <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: "var(--text-muted)" }}>
+                Upfront estimates calculated before submission with offline Cash or UPI settlement.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ Section */}
+      <section id="faq" className="section-pad" style={{ paddingTop: 16 }}>
+        <div className="container reveal" style={{ maxWidth: 820 }}>
+          <div className="section-label">FAQ</div>
+          <h2 className="section-heading">Common questions</h2>
+
+          <div className="faq-list">
+            {FAQS.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div key={item.q} className="faq-item">
+                  <button
+                    type="button"
+                    className="faq-trigger"
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                  >
+                    <span>{item.q}</span>
+                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 18 }}>
+                      {isOpen ? "−" : "+"}
+                    </span>
+                  </button>
+                  {isOpen && <div className="faq-body">{item.a}</div>}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="site-footer">
+        <div className="container">
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 24,
+              paddingBottom: 32,
+              borderBottom: "1px solid var(--border-dark)"
+            }}
+          >
+            <div>
+              <div className="brand-mark">
+                <span className="brand-badge">D</span>
+                <span>{BRAND_CONFIG.appName}</span>
+              </div>
+              <p style={{ margin: "10px 0 0", fontSize: 14, color: "#94a3b8", maxWidth: 420 }}>
+                {BRAND_CONFIG.tagline} · {BRAND_CONFIG.defaultCity}, {BRAND_CONFIG.defaultState}.
+              </p>
+            </div>
+
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <span className="nav-pill">Customer App (iOS &amp; Android)</span>
+              <span className="nav-pill">Driver App (iOS &amp; Android)</span>
+            </div>
+          </div>
+
+          <div
+            style={{
+              marginTop: 24,
+              display: "flex",
+              flexWrap: "wrap",
+              justifyContent: "space-between",
+              gap: 12,
+              fontSize: 13,
+              color: "#64748b"
+            }}
+          >
+            <span>
+              © {new Date().getFullYear()} {BRAND_CONFIG.appName}. All rights reserved.
+            </span>
+            <span>Contact: {BRAND_CONFIG.supportEmail}</span>
           </div>
         </div>
       </footer>
     </div>
+  );
+}
+
+function ArrowRightIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+      <path d="M5 12h14M13 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function SteeringIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M3.5 10.5h6M14.5 10.5h6M12 14.5V21" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function ShieldCameraIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3z" strokeLinejoin="round" />
+      <circle cx="12" cy="11.5" r="2.5" />
+    </svg>
+  );
+}
+
+function CheckIcon({ color }: { color: string }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth="2.4"
+      style={{ flexShrink: 0, marginTop: 2 }}
+    >
+      <path d="M20 6L9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
