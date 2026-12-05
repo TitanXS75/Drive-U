@@ -1,0 +1,25 @@
+{
+  "name": "drivepro-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "DrivePro Driver-on-Demand and Showroom Delivery Platform (Customer iOS/Android, Driver iOS/Android, Admin Web, Supabase)",
+  "workspaces": [
+    "app-client",
+    "app-driver",
+    "website",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev:client": "npm run start -w @drivepro/client",
+    "dev:driver": "npm run start -w @drivepro/driver",
+    "dev:web": "npm run dev -w @drivepro/website",
+    "build:web": "npm run build -w @drivepro/website",
+    "test": "npm run test -w @drivepro/shared",
+    "typecheck": "npm run typecheck -w @drivepro/shared && npm run typecheck -w @drivepro/website && npm run typecheck -w @drivepro/client && npm run typecheck -w @drivepro/driver",
+    "lint": "npm run typecheck"
+  }
+}

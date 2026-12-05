@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.p8
+*.p12
+*.keystore
+*.jks
+google-services.json
+GoogleService-Info.plist
+firebase-service-account.json
+
+# Expo / React Native (iOS & Android)
+.expo/
+.expo-shared/
+dist/
+web-build/
+*.orig.*
+ios/
+android/
+*.ipa
+*.apk
+*.aab
+
+# Vite / Website
+website/dist/
+
+# Supabase local
+supabase/.branches/
+supabase/.temp/
+
+# Reference large/raw reverse-engineered binaries (keep markdown notes tracked)
+reference/**/*.apk
+reference/**/*.ipa
+reference/**/*.zip
+reference/**/*.tar.gz
+reference/**/decompiled/
+reference/**/raw-dump/
+
+# OS / IDE / Logs
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+~$*.docx
