@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "DrivePro",
+    "slug": "drivepro-client",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "drivepro",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "in.drivepro.client",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "DrivePro uses your location to set pickup and delivery addresses in Pune.",
+        "LSApplicationQueriesSchemes": ["tel"]
+      }
+    },
+    "android": {
+      "package": "in.drivepro.client",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "POST_NOTIFICATIONS"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": ["expo-secure-store"]
+  }
+}

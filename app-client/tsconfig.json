@@ -1,9 +1,8 @@
 {
-  "extends": "../tsconfig.base.json",
+  "extends": "expo/tsconfig.base",
   "compilerOptions": {
-    "jsx": "react-jsx",
-    "module": "ESNext",
-    "noEmit": true
-  },
-  "include": ["App.tsx", "index.ts", "app.config.ts", "src/**/*.ts", "src/**/*.tsx"]
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true
+  }
 }
