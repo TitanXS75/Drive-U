@@ -17,7 +17,10 @@ import { Button } from "../components/ui/Button";
 import { SectionCard } from "../components/ui/SectionCard";
 import { SegmentedTabs, type SubTabOption } from "../components/ui/SegmentedTabs";
 import { useClientApp } from "../context/ClientAppContext";
-import { DRIVE_TRAVEL_MODES } from "../data/clientCatalog";
+import {
+  APP_LANGUAGE_OPTIONS,
+  DRIVE_TRAVEL_MODES
+} from "../data/clientCatalog";
 import { theme, typography } from "../theme/tokens";
 import type { HomeSubTab } from "../types/clientApp";
 
@@ -33,8 +36,8 @@ export function HomeScreen() {
     setActiveTab,
     setBookingsSubTab,
     setGarageSubTab,
-    setProfileSubTab,
     profile,
+    appSettings,
     fareRules,
     loadingRules,
     activeBookings,
@@ -77,6 +80,12 @@ export function HomeScreen() {
   const ongoingBooking = activeBookings[0] ?? null;
   const primaryCar =
     savedCars.find((c) => c.isPrimary) ?? savedCars[0] ?? null;
+  const activeLanguage = useMemo(
+    () =>
+      APP_LANGUAGE_OPTIONS.find((l) => l.key === appSettings.language) ??
+      APP_LANGUAGE_OPTIONS[0],
+    [appSettings.language]
+  );
 
   return (
     <View style={styles.root}>
@@ -85,12 +94,14 @@ export function HomeScreen() {
           <View style={styles.flex1}>
             <Text style={typography.title}>
               {profile?.full_name
-                ? `Hi, ${profile.full_name.split(" ")[0]}`
+                ? `${activeLanguage.greetingWord}, ${
+                    profile.full_name.split(" ")[0]
+                  }`
                 : BRAND_CONFIG.appName}
             </Text>
             <Text style={typography.caption}>
               {BRAND_CONFIG.defaultCity} ·{" "}
-              {userId ? "Verified Drivers on Demand" : "Guest Preview"}
+              {userId ? activeLanguage.subtitle : "Guest Preview"}
             </Text>
           </View>
           {!userId ? (
@@ -468,12 +479,7 @@ export function HomeScreen() {
               <Text style={typography.sectionTitle}>
                 Built for Safe Pune Drives
               </Text>
-              <Pressable
-                onPress={() => {
-                  setProfileSubTab("safety");
-                  setActiveTab("profile");
-                }}
-              >
+              <Pressable onPress={() => setActiveTab("profile")}>
                 <Text style={styles.linkText}>Safety &amp; SOS</Text>
               </Pressable>
             </View>

@@ -47,6 +47,7 @@ export function BookDriverScreen() {
     setBookingsSubTab,
     fareRules,
     loadingRules,
+    appSettings,
     savedCars,
     savedAddresses,
     activeBookingRoute,
@@ -84,7 +85,7 @@ export function BookDriverScreen() {
   const [distanceKm, setDistanceKm] = useState("");
   const [transmissionPref, setTransmissionPref] = useState<
     "manual" | "automatic"
-  >(primaryCar?.transmission ?? "manual");
+  >(primaryCar?.transmission ?? appSettings.defaultTransmission);
   const [isNightTrip, setIsNightTrip] = useState(
     initialModeCfg.defaultNightTrip
   );

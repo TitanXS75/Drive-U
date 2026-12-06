@@ -1,6 +1,43 @@
 import type { TripType } from "@drivepro/shared";
 import type { AppIconName } from "../components/ui/AppIcon";
-import type { TravelMode } from "../types/clientApp";
+import type { AppLanguage, TravelMode } from "../types/clientApp";
+
+export const APP_LANGUAGE_OPTIONS: Array<{
+  key: AppLanguage;
+  label: string;
+  nativeLabel: string;
+  greetingWord: string;
+  subtitle: string;
+  profileSubtitle: string;
+}> = [
+  {
+    key: "en",
+    label: "English",
+    nativeLabel: "English",
+    greetingWord: "Hi",
+    subtitle: "Verified Drivers on Demand",
+    profileSubtitle:
+      "Account, language, notifications, safety & FAQs"
+  },
+  {
+    key: "mr",
+    label: "Marathi",
+    nativeLabel: "मराठी",
+    greetingWord: "नमस्कार",
+    subtitle: "तुमच्या कारसाठी प्रमाणित ड्रायव्हर",
+    profileSubtitle:
+      "खाते, भाषा, सूचना, सुरक्षा आणि मदत"
+  },
+  {
+    key: "hi",
+    label: "Hindi",
+    nativeLabel: "हिन्दी",
+    greetingWord: "नमस्ते",
+    subtitle: "आपकी कार के लिए सत्यापित ड्राइवर",
+    profileSubtitle:
+      "खाता, भाषा, सूचनाएं, सुरक्षा और सहायता"
+  }
+];
 
 export interface TravelModeConfig {
   key: TravelMode;

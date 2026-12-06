@@ -67,14 +67,10 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     key: "profile",
-    label: "Profile & Safety",
+    label: "Profile & Settings",
     icon: "person-circle-outline",
     activeIcon: "person-circle",
-    subItems: [
-      { key: "account", label: "Account" },
-      { key: "safety", label: "Safety & SOS" },
-      { key: "help", label: "Help & FAQs" }
-    ]
+    subItems: []
   }
 ];
 
@@ -171,64 +167,68 @@ function SidebarNavGroup({
             </Text>
           </View>
         )}
-        <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
-          <AppIcon
-            name="chevron-down"
-            size={15}
-            color={
-              isActive ? theme.colors.onDarkMuted : theme.colors.textMuted
-            }
-          />
-        </Animated.View>
+        {item.subItems.length > 0 && (
+          <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
+            <AppIcon
+              name="chevron-down"
+              size={15}
+              color={
+                isActive ? theme.colors.onDarkMuted : theme.colors.textMuted
+              }
+            />
+          </Animated.View>
+        )}
       </Pressable>
 
-      <Animated.View
-        style={[
-          styles.dropdownClip,
-          {
-            height: dropdownHeight,
-            opacity: dropdownOpacity
-          }
-        ]}
-        pointerEvents={isExpanded ? "auto" : "none"}
-      >
+      {item.subItems.length > 0 && (
         <Animated.View
           style={[
-            styles.subList,
-            { transform: [{ translateY: dropdownTranslateY }] }
+            styles.dropdownClip,
+            {
+              height: dropdownHeight,
+              opacity: dropdownOpacity
+            }
           ]}
+          pointerEvents={isExpanded ? "auto" : "none"}
         >
-          {item.subItems.map((sub) => {
-            const subSelected = isActive && currentSub === sub.key;
-            return (
-              <Pressable
-                key={sub.key}
-                onPress={() => onSelectSub(sub.key)}
-                style={({ pressed }) => [
-                  styles.subItem,
-                  subSelected && styles.subItemActive,
-                  pressed && !subSelected && styles.subItemPressed
-                ]}
-              >
-                <View
-                  style={[
-                    styles.subDot,
-                    subSelected && styles.subDotActive
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.subLabel,
-                    subSelected && styles.subLabelActive
+          <Animated.View
+            style={[
+              styles.subList,
+              { transform: [{ translateY: dropdownTranslateY }] }
+            ]}
+          >
+            {item.subItems.map((sub) => {
+              const subSelected = isActive && currentSub === sub.key;
+              return (
+                <Pressable
+                  key={sub.key}
+                  onPress={() => onSelectSub(sub.key)}
+                  style={({ pressed }) => [
+                    styles.subItem,
+                    subSelected && styles.subItemActive,
+                    pressed && !subSelected && styles.subItemPressed
                   ]}
                 >
-                  {sub.label}
-                </Text>
-              </Pressable>
-            );
-          })}
+                  <View
+                    style={[
+                      styles.subDot,
+                      subSelected && styles.subDotActive
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      styles.subLabel,
+                      subSelected && styles.subLabelActive
+                    ]}
+                  >
+                    {sub.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </Animated.View>
         </Animated.View>
-      </Animated.View>
+      )}
     </View>
   );
 }

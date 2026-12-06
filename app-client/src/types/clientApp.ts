@@ -5,7 +5,26 @@ export type ClientTab = "home" | "bookings" | "garage" | "profile";
 export type HomeSubTab = "request" | "fares" | "updates";
 export type BookingsSubTab = "active" | "scheduled" | "history";
 export type GarageSubTab = "cars" | "addresses";
-export type ProfileSubTab = "account" | "safety" | "help";
+export type ProfileSubTab =
+  | "account"
+  | "settings"
+  | "notifications"
+  | "safety"
+  | "help";
+
+export type AppLanguage = "en" | "mr" | "hi";
+
+export interface NotificationPreferences {
+  tripStatusAlerts: boolean;
+  driverArrivalAlerts: boolean;
+  scheduleReminders: boolean;
+}
+
+export interface ClientAppSettings {
+  language: AppLanguage;
+  defaultTransmission: "manual" | "automatic";
+  notifications: NotificationPreferences;
+}
 
 export type TravelMode =
   | "in_city"

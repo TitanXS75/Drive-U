@@ -24,16 +24,28 @@ import type {
   BookingDraftPrefill,
   BookingStatusHistoryItem,
   BookingsSubTab,
+  ClientAppSettings,
   ClientNotificationItem,
   ClientTab,
   EmergencyContact,
   GarageSubTab,
   HomeSubTab,
+  NotificationPreferences,
   ProfileSubTab,
   SavedAddress,
   SavedCar,
   TravelMode
 } from "../types/clientApp";
+
+const DEFAULT_SETTINGS: ClientAppSettings = {
+  language: "en",
+  defaultTransmission: "manual",
+  notifications: {
+    tripStatusAlerts: true,
+    driverArrivalAlerts: true,
+    scheduleReminders: true
+  }
+};
 
 export interface ActiveBookingRoute {
   serviceType: "driver_for_my_car" | "showroom_delivery";
@@ -108,6 +120,10 @@ interface ClientAppContextValue {
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
 
+  appSettings: ClientAppSettings;
+  updateAppSettings: (patch: Partial<ClientAppSettings>) => void;
+  updateNotificationPrefs: (patch: Partial<NotificationPreferences>) => void;
+
   updateCustomerProfile: (patch: {
     fullName: string;
     email: string;
@@ -152,6 +168,8 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [emergencyContacts, setEmergencyContacts] = useState<EmergencyContact[]>([]);
   const [notifications, setNotifications] = useState<ClientNotificationItem[]>([]);
+  const [appSettings, setAppSettings] =
+    useState<ClientAppSettings>(DEFAULT_SETTINGS);
 
   const [loadingSync, setLoadingSync] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -178,7 +196,7 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     async function hydrateLocalStore() {
-      const [cars, addresses, contacts] = await Promise.all([
+      const [cars, addresses, contacts, storedSettings] = await Promise.all([
         readJsonStorage<SavedCar[]>(`drivepro.client.${storageScope}.cars`, []),
         readJsonStorage<SavedAddress[]>(
           `drivepro.client.${storageScope}.addresses`,
@@ -187,12 +205,24 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
         readJsonStorage<EmergencyContact[]>(
           `drivepro.client.${storageScope}.emergency`,
           []
+        ),
+        readJsonStorage<ClientAppSettings>(
+          `drivepro.client.${storageScope}.settings`,
+          DEFAULT_SETTINGS
         )
       ]);
       if (!active) return;
       setSavedCars(Array.isArray(cars) ? cars : []);
       setSavedAddresses(Array.isArray(addresses) ? addresses : []);
       setEmergencyContacts(Array.isArray(contacts) ? contacts : []);
+      setAppSettings({
+        ...DEFAULT_SETTINGS,
+        ...(storedSettings ?? {}),
+        notifications: {
+          ...DEFAULT_SETTINGS.notifications,
+          ...(storedSettings?.notifications ?? {})
+        }
+      });
     }
     hydrateLocalStore();
     return () => {
@@ -554,6 +584,31 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   }, []);
 
+  const updateAppSettings = useCallback(
+    (patch: Partial<ClientAppSettings>) => {
+      setAppSettings((prev) => {
+        const next: ClientAppSettings = { ...prev, ...patch };
+        writeJsonStorage(`drivepro.client.${storageScope}.settings`, next);
+        return next;
+      });
+    },
+    [storageScope]
+  );
+
+  const updateNotificationPrefs = useCallback(
+    (patch: Partial<NotificationPreferences>) => {
+      setAppSettings((prev) => {
+        const next: ClientAppSettings = {
+          ...prev,
+          notifications: { ...prev.notifications, ...patch }
+        };
+        writeJsonStorage(`drivepro.client.${storageScope}.settings`, next);
+        return next;
+      });
+    },
+    [storageScope]
+  );
+
   const updateCustomerProfile = useCallback(
     async (patch: {
       fullName: string;
@@ -670,6 +725,9 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
     unreadCount,
     markNotificationRead,
     markAllNotificationsRead,
+    appSettings,
+    updateAppSettings,
+    updateNotificationPrefs,
     updateCustomerProfile,
     cancelBooking,
     loadingSync,
