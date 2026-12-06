@@ -4,6 +4,30 @@ import {
   BRAND_CONFIG,
   type BookingStatus
 } from "@drivepro/shared";
+import {
+  Check,
+  ShieldCheck,
+  Camera,
+  Smartphone,
+  Wallet,
+  ChevronDown,
+  PhoneCall,
+  MapPin,
+  Clock,
+  KeyRound,
+  UserCheck
+} from "lucide-react";
+import { SplitText } from "./components/reactbits/SplitText";
+import { SpotlightCard } from "./components/reactbits/SpotlightCard";
+import { TiltedCard } from "./components/reactbits/TiltedCard";
+import { Magnet } from "./components/reactbits/Magnet";
+import { AnimatedContent } from "./components/reactbits/AnimatedContent";
+import {
+  LivePulseBadge,
+  SegmentedPillSwitch,
+  TactileButton
+} from "./components/uiverse/UiverseControls";
+import { FareEstimatorCard } from "./components/FareEstimatorCard";
 
 const LIFECYCLE_DETAILS: Array<{
   status: BookingStatus;
@@ -59,12 +83,13 @@ const LIFECYCLE_DETAILS: Array<{
 
 const APP_SHOWCASE = {
   client: {
-    id: "client",
+    id: "client" as const,
     name: `${BRAND_CONFIG.appName} Customer App`,
     bundleId: BRAND_CONFIG.bundleIds.clientIos,
     platforms: "iOS & Android",
-    image: "/images/driver-cockpit.jpg",
-    imageAlt: "Driver hands on steering wheel during a smooth Pune drive",
+    image: "/images/app-customer-nav.jpg",
+    imageAlt:
+      "Smartphone mounted on a car dashboard showing live city route navigation",
     summary:
       "Book a verified driver for your own car or schedule a new-car dealership delivery with transparent Pune fare rules and live status tracking.",
     sections: [
@@ -89,12 +114,13 @@ const APP_SHOWCASE = {
     ]
   },
   driver: {
-    id: "driver",
+    id: "driver" as const,
     name: `${BRAND_CONFIG.appName} Driver App`,
     bundleId: BRAND_CONFIG.bundleIds.driverIos,
     platforms: "iOS & Android",
-    image: "/images/showroom-handover.jpg",
-    imageAlt: "New car ready in a bright dealership delivery bay",
+    image: "/images/app-driver-route.jpg",
+    imageAlt:
+      "Driver perspective with mounted smartphone routing along an expressway",
     summary:
       "Built for vetted Pune drivers to complete KYC onboarding, manage online availability, and execute assignments with photo-verified handovers.",
     sections: [
@@ -118,7 +144,30 @@ const APP_SHOWCASE = {
       }
     ]
   }
-} as const;
+};
+
+const OPERATIONAL_GUARANTEES = [
+  {
+    icon: ShieldCheck,
+    title: "Manual KYC Gate",
+    copy: "Driving licence and ID documents are manually reviewed by Pune operations before any driver can toggle online."
+  },
+  {
+    icon: Camera,
+    title: "Photo Accountability",
+    copy: "Showroom deliveries enforce collection and delivery photos linked directly to the booking record."
+  },
+  {
+    icon: Smartphone,
+    title: "iOS & Android Parity",
+    copy: "Dedicated Customer and Driver native apps with real-time push alerts and direct phone calling."
+  },
+  {
+    icon: Wallet,
+    title: "Upfront Pune Fares",
+    copy: "Distance-based fare estimates calculated before submission with offline Cash or UPI settlement."
+  }
+];
 
 const FAQS = [
   {
@@ -157,16 +206,20 @@ export default function App() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const currentApp = APP_SHOWCASE[activeApp];
+  const currentLifecycleIdx = LIFECYCLE_DETAILS.findIndex(
+    (l) => l.status === activeStatus
+  );
   const currentLifecycle =
-    LIFECYCLE_DETAILS.find((l) => l.status === activeStatus) ??
-    LIFECYCLE_DETAILS[0]!;
+    LIFECYCLE_DETAILS[currentLifecycleIdx >= 0 ? currentLifecycleIdx : 0]!;
 
   return (
     <div className="site-wrap">
       <header className="site-header">
         <div className="container nav-inner">
           <a href="#top" className="brand-mark">
-            <span className="brand-badge">D</span>
+            <span className="brand-badge" aria-hidden="true">
+              D
+            </span>
             <span>{BRAND_CONFIG.appName}</span>
           </a>
 
@@ -181,156 +234,216 @@ export default function App() {
               Lifecycle
             </a>
             <a href="#about" className="nav-link">
-              About
+              Operations
             </a>
             <a href="#faq" className="nav-link">
               FAQ
             </a>
           </nav>
 
-          <span className="nav-city">
-            {BRAND_CONFIG.defaultCity} · iOS &amp; Android
-          </span>
+          <LivePulseBadge
+            label={`${BRAND_CONFIG.defaultCity} · iOS & Android`}
+          />
         </div>
       </header>
 
       <main>
-        <section id="top" className="hero-section">
-          <div className="container hero-layout">
-            <div>
-              <h1 className="hero-title">Your car. Our verified drivers.</h1>
+        {/* Full-bleed dark editorial hero with distinct evening drive photo + interactive Pune fare preview */}
+        <section id="top" className="hero-editorial">
+          <div className="hero-bg-media" aria-hidden="true">
+            <img
+              src="/images/hero-evening-drive.jpg"
+              alt=""
+              className="hero-bg-img"
+            />
+            <div className="hero-bg-scrim" />
+          </div>
 
-              <p className="hero-subtitle">
-                Licence-verified drivers sent to your doorstep or Pune
-                dealership for your car.
+          <div className="container hero-editorial-grid">
+            <div className="hero-copy-col">
+              <SplitText
+                as="h1"
+                text="Your car. Our verified drivers."
+                className="hero-display-title"
+              />
+
+              <p className="hero-lead-copy">
+                Licence-verified drivers dispatched to your doorstep or{" "}
+                {BRAND_CONFIG.defaultCity} dealership—built exclusively to drive
+                your personal or brand-new car.
               </p>
 
-              <div className="hero-actions">
-                <a href="#apps" className="btn btn--primary">
-                  Explore Mobile Apps
-                  <ArrowRightIcon />
-                </a>
-                <a href="#services" className="btn btn--secondary">
-                  Our Two Services
-                </a>
+              <div className="hero-cta-row">
+                <Magnet>
+                  <TactileButton href="#apps" variant="primary">
+                    Explore Mobile Apps
+                  </TactileButton>
+                </Magnet>
+                <TactileButton href="#services" variant="dark">
+                  Two Distinct Services
+                </TactileButton>
+              </div>
+
+              <div className="hero-fact-strip">
+                <div className="hero-fact">
+                  <UserCheck size={16} strokeWidth={2} />
+                  <span>Manual KYC approval</span>
+                </div>
+                <div className="hero-fact">
+                  <MapPin size={16} strokeWidth={2} />
+                  <span>{BRAND_CONFIG.defaultCity} corridors</span>
+                </div>
+                <div className="hero-fact">
+                  <PhoneCall size={16} strokeWidth={2} />
+                  <span>Direct driver call</span>
+                </div>
               </div>
             </div>
 
-            <div className="hero-stage">
-              <div className="hero-photo-frame">
-                <img
-                  src="/images/hero-chauffeur.jpg"
-                  alt="Uniformed DrivePro driver standing beside a dark sedan at a Pune residential entrance"
-                  className="hero-photo"
-                />
-                <div className="hero-photo-caption">
-                  <span>Manual KYC verified · Doorstep pickup</span>
-                  <span>{BRAND_CONFIG.defaultCity}</span>
-                </div>
-              </div>
+            <div className="hero-estimator-col">
+              <FareEstimatorCard />
             </div>
           </div>
         </section>
 
+        {/* Corridor Marquee */}
         <div className="corridor-strip" aria-label="Pune service corridors">
           <div className="marquee-track">
-            {[...CORRIDORS, ...CORRIDORS].map((area, idx) => (
+            {[...CORRIDORS, ...CORRIDORS, ...CORRIDORS].map((area, idx) => (
               <span key={`${area}-${idx}`} className="marquee-item">
+                <span className="marquee-dot" aria-hidden="true" />
                 {area}, {BRAND_CONFIG.defaultCity}
               </span>
             ))}
           </div>
         </div>
 
+        {/* Asymmetric Editorial Services Showcase — 2 distinct photos, never repeated */}
         <section id="services" className="section-pad">
           <div className="container">
-            <h2 className="section-heading">
-              Purpose-built for personal and new vehicles
-            </h2>
-            <p className="section-lead">
-              {BRAND_CONFIG.appName} separates everyday personal driving from
-              new-car dealership handovers, with separate booking fields and
-              driver checklists.
-            </p>
+            <AnimatedContent>
+              <div className="section-intro-split">
+                <h2 className="section-heading">
+                  Purpose-built for personal and new vehicles
+                </h2>
+                <p className="section-lead">
+                  {BRAND_CONFIG.appName} keeps everyday personal driving and
+                  new-car dealership handovers cleanly separated—each with its
+                  own booking fields, fare rules, and driver checklists.
+                </p>
+              </div>
+            </AnimatedContent>
 
-            <div className="services-grid">
-              <article className="service-card">
-                <img
-                  src="/images/driver-cockpit.jpg"
-                  alt="Driver hands on leather steering wheel driving along a tree-lined Pune expressway"
-                  className="service-photo"
-                />
-                <div className="service-body">
-                  <h3 className="service-title">Driver for My Car</h3>
-                  <p className="service-copy">
-                    Hire a vetted driver for airport drops, office commutes,
-                    family travel, or late-night returns in your own car.
-                  </p>
-                  <ul className="service-list">
-                    <li>
-                      <CheckIcon />
-                      <span>One-way or round-trip bookings</span>
-                    </li>
-                    <li>
-                      <CheckIcon />
-                      <span>Immediate dispatch or scheduled date and time</span>
-                    </li>
-                    <li>
-                      <CheckIcon />
-                      <span>Upfront distance-based Pune fare estimate</span>
-                    </li>
-                    <li>
-                      <CheckIcon />
-                      <span>Direct call access to your assigned driver</span>
-                    </li>
-                  </ul>
-                </div>
-              </article>
+            <div className="editorial-services-stack">
+              <AnimatedContent>
+                <article className="editorial-service-row">
+                  <TiltedCard className="editorial-media-col">
+                    <div className="editorial-photo-frame">
+                      <img
+                        src="/images/service-personal-cockpit.jpg"
+                        alt="Luxury car steering wheel and leather cockpit ready for a personal driver"
+                        className="editorial-photo"
+                      />
+                      <div className="photo-tag-bar">
+                        <span>Personal Vehicle</span>
+                        <span>One-way &amp; Round-trip</span>
+                      </div>
+                    </div>
+                  </TiltedCard>
 
-              <article className="service-card">
-                <img
-                  src="/images/showroom-handover.jpg"
-                  alt="New SUV parked inside a bright dealership delivery bay ready for handover"
-                  className="service-photo"
-                />
-                <div className="service-body">
-                  <h3 className="service-title">
-                    New Vehicle Showroom Delivery
-                  </h3>
-                  <p className="service-copy">
-                    Bought a brand-new car in Pune? A trained driver collects it
-                    from the dealership and delivers it safely to your address.
-                  </p>
-                  <ul className="service-list">
-                    <li>
-                      <CheckIcon />
-                      <span>
-                        Dedicated showroom, vehicle make, and model fields
-                      </span>
-                    </li>
-                    <li>
-                      <CheckIcon />
-                      <span>
-                        Mandatory vehicle photos captured at showroom collection
-                      </span>
-                    </li>
-                    <li>
-                      <CheckIcon />
-                      <span>
-                        Mandatory photos and handover notes recorded at delivery
-                      </span>
-                    </li>
-                    <li>
-                      <CheckIcon />
-                      <span>Full photo and status record in booking history</span>
-                    </li>
-                  </ul>
-                </div>
-              </article>
+                  <SpotlightCard className="editorial-detail-col">
+                    <div className="service-icon-badge">
+                      <Clock size={20} strokeWidth={2} />
+                    </div>
+                    <h3 className="service-title">Driver for My Car</h3>
+                    <p className="service-copy">
+                      Hire a vetted driver for airport drops, office commutes,
+                      family travel, or late-night returns in your own vehicle.
+                    </p>
+                    <ul className="service-list">
+                      <li>
+                        <Check size={17} strokeWidth={2.3} />
+                        <span>One-way or round-trip bookings</span>
+                      </li>
+                      <li>
+                        <Check size={17} strokeWidth={2.3} />
+                        <span>Immediate dispatch or scheduled date &amp; time</span>
+                      </li>
+                      <li>
+                        <Check size={17} strokeWidth={2.3} />
+                        <span>Upfront distance-based Pune fare estimate</span>
+                      </li>
+                      <li>
+                        <Check size={17} strokeWidth={2.3} />
+                        <span>Direct call access to your assigned driver</span>
+                      </li>
+                    </ul>
+                  </SpotlightCard>
+                </article>
+              </AnimatedContent>
+
+              <AnimatedContent delay={0.08}>
+                <article className="editorial-service-row editorial-service-row--reverse">
+                  <TiltedCard className="editorial-media-col">
+                    <div className="editorial-photo-frame">
+                      <img
+                        src="/images/service-showroom-bay.jpg"
+                        alt="Modern car dealership showroom interior with new vehicles ready for delivery"
+                        className="editorial-photo"
+                      />
+                      <div className="photo-tag-bar">
+                        <span>Dealership Handover</span>
+                        <span>Collection &amp; Delivery Photos</span>
+                      </div>
+                    </div>
+                  </TiltedCard>
+
+                  <SpotlightCard className="editorial-detail-col">
+                    <div className="service-icon-badge">
+                      <KeyRound size={20} strokeWidth={2} />
+                    </div>
+                    <h3 className="service-title">
+                      New Vehicle Showroom Delivery
+                    </h3>
+                    <p className="service-copy">
+                      Bought a brand-new car in {BRAND_CONFIG.defaultCity}? A
+                      trained driver collects it from the dealership and
+                      delivers it safely to your address.
+                    </p>
+                    <ul className="service-list">
+                      <li>
+                        <Check size={17} strokeWidth={2.3} />
+                        <span>
+                          Dedicated showroom, vehicle make, and model fields
+                        </span>
+                      </li>
+                      <li>
+                        <Check size={17} strokeWidth={2.3} />
+                        <span>
+                          Mandatory vehicle photos captured at showroom
+                          collection
+                        </span>
+                      </li>
+                      <li>
+                        <Check size={17} strokeWidth={2.3} />
+                        <span>
+                          Mandatory photos and handover notes recorded at
+                          delivery
+                        </span>
+                      </li>
+                      <li>
+                        <Check size={17} strokeWidth={2.3} />
+                        <span>Full photo and status record in booking history</span>
+                      </li>
+                    </ul>
+                  </SpotlightCard>
+                </article>
+              </AnimatedContent>
             </div>
           </div>
         </section>
 
+        {/* Mobile App Showcase with Uiverse Segmented Switch + Distinct Dashboard/Route Photos */}
         <section id="apps" className="section-pad apps-section">
           <div className="container">
             <div className="apps-header-row">
@@ -345,34 +458,20 @@ export default function App() {
                 </p>
               </div>
 
-              <div
-                className="apps-switcher"
-                role="tablist"
-                aria-label="Select mobile app"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeApp === "client"}
-                  className={`apps-switch-btn ${activeApp === "client" ? "active" : ""}`}
-                  onClick={() => setActiveApp("client")}
-                >
-                  Customer App
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeApp === "driver"}
-                  className={`apps-switch-btn ${activeApp === "driver" ? "active" : ""}`}
-                  onClick={() => setActiveApp("driver")}
-                >
-                  Driver App
-                </button>
-              </div>
+              <SegmentedPillSwitch<"client" | "driver">
+                layoutId="app-showcase-pill"
+                ariaLabel="Select mobile app"
+                value={activeApp}
+                onChange={setActiveApp}
+                options={[
+                  { value: "client", label: "Customer App" },
+                  { value: "driver", label: "Driver App" }
+                ]}
+              />
             </div>
 
             <div className="apps-showcase-grid">
-              <div className="apps-info-panel">
+              <SpotlightCard className="apps-info-panel">
                 <div className="apps-meta-row">
                   <span className="apps-meta-tag">{currentApp.platforms}</span>
                   <span className="apps-meta-id">{currentApp.bundleId}</span>
@@ -380,97 +479,109 @@ export default function App() {
                 <h3 className="apps-panel-title">{currentApp.name}</h3>
                 <p className="apps-panel-copy">{currentApp.summary}</p>
 
-                <div className="apps-sections-grid">
+                <div className="apps-sections-list">
                   {currentApp.sections.map((sec) => (
-                    <div key={sec.title} className="apps-section-card">
+                    <div key={sec.title} className="apps-section-row">
                       <div className="apps-section-title">{sec.title}</div>
                       <div className="apps-section-detail">{sec.detail}</div>
                     </div>
                   ))}
                 </div>
-              </div>
+              </SpotlightCard>
 
-              <figure className="apps-preview-figure">
-                <img
-                  src={currentApp.image}
-                  alt={currentApp.imageAlt}
-                  className="apps-preview-photo"
-                />
-                <figcaption className="apps-preview-body">
-                  <div className="apps-preview-head">
-                    <span>{BRAND_CONFIG.defaultCity}</span>
-                    <span>
-                      {currentApp.id === "client" ? "Customer App" : "Driver App"}
+              <TiltedCard className="apps-visual-col">
+                <figure className="apps-preview-figure">
+                  <img
+                    src={currentApp.image}
+                    alt={currentApp.imageAlt}
+                    className="apps-preview-photo"
+                  />
+                  <figcaption className="apps-preview-caption">
+                    <span className="apps-preview-badge">
+                      {currentApp.id === "client"
+                        ? "Customer Flow"
+                        : "Driver Flow"}
                     </span>
-                  </div>
-                  <div className="apps-preview-list">
-                    {currentApp.sections.map((sec) => (
-                      <div key={sec.title} className="apps-preview-item">
-                        <span className="apps-preview-item-title">
-                          {sec.title}
-                        </span>
-                        <span className="apps-preview-item-sub">
-                          {sec.detail}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </figcaption>
-              </figure>
+                    <span>
+                      {BRAND_CONFIG.defaultCity} · {currentApp.platforms}
+                    </span>
+                  </figcaption>
+                </figure>
+              </TiltedCard>
             </div>
           </div>
         </section>
 
+        {/* Booking Lifecycle — Dark Obsidian Band */}
         <section id="lifecycle" className="section-pad band--ink">
           <div className="container">
-            <h2 className="section-heading">
-              Every milestone tracked end-to-end
-            </h2>
-            <p className="section-lead">
-              Select any stage to see how customers, drivers, and Pune
-              operations stay in sync from request to handover.
-            </p>
+            <div className="section-intro-split section-intro-split--dark">
+              <h2 className="section-heading">
+                Every milestone tracked end-to-end
+              </h2>
+              <p className="section-lead">
+                Select any stage to see how customers, drivers, and{" "}
+                {BRAND_CONFIG.defaultCity} operations stay in sync from request
+                to handover.
+              </p>
+            </div>
 
             <div className="lifecycle-grid">
-              <div className="lifecycle-pills">
-                {LIFECYCLE_DETAILS.map((item) => (
-                  <button
-                    key={item.status}
-                    type="button"
-                    className={`lifecycle-pill-btn ${activeStatus === item.status ? "active" : ""}`}
-                    onClick={() => setActiveStatus(item.status)}
-                  >
-                    <span>{BOOKING_STATUS_LABELS[item.status]}</span>
-                    <span style={{ fontSize: 12.5, opacity: 0.8 }}>
-                      {item.actor}
-                    </span>
-                  </button>
-                ))}
+              <div className="lifecycle-pills" role="list">
+                {LIFECYCLE_DETAILS.map((item, idx) => {
+                  const isActive = activeStatus === item.status;
+                  return (
+                    <button
+                      key={item.status}
+                      type="button"
+                      className={`lifecycle-pill-btn ${isActive ? "active" : ""}`}
+                      onClick={() => setActiveStatus(item.status)}
+                    >
+                      <span className="lifecycle-step-label">
+                        <span className="lifecycle-step-num num">
+                          {idx + 1}
+                        </span>
+                        <span>{BOOKING_STATUS_LABELS[item.status]}</span>
+                      </span>
+                      <span className="lifecycle-actor-pill">{item.actor}</span>
+                    </button>
+                  );
+                })}
               </div>
 
-              <div className="lifecycle-detail">
+              <SpotlightCard
+                className="lifecycle-detail"
+                spotlightColor="rgba(52, 211, 153, 0.16)"
+              >
+                <div className="lifecycle-detail-top">
+                  <LivePulseBadge
+                    label={`Stage ${currentLifecycleIdx + 1} of ${LIFECYCLE_DETAILS.length}`}
+                    tone="emerald"
+                  />
+                  <span className="lifecycle-actor-tag">
+                    {currentLifecycle.actor}
+                  </span>
+                </div>
                 <h3 className="lifecycle-title">
                   {BOOKING_STATUS_LABELS[currentLifecycle.status]}
                 </h3>
                 <p className="lifecycle-summary">{currentLifecycle.summary}</p>
                 <div className="lifecycle-note">
-                  <div className="lifecycle-actor-meta">
-                    Updated by: {currentLifecycle.actor}
-                  </div>
                   Every transition is validated on the server, recorded in an
                   immutable audit log, and triggers push updates to both iOS and
                   Android devices.
                 </div>
-              </div>
+              </SpotlightCard>
             </div>
           </div>
         </section>
 
+        {/* Operations & Trust — Editorial Photo + Structured List (no generic 4-card grid) */}
         <section id="about" className="section-pad">
-          <div className="container about-grid">
-            <div>
+          <div className="container about-editorial-grid">
+            <div className="about-left-col">
               <h2 className="section-heading">
-                Built specifically for car owners in Pune
+                Built specifically for car owners in {BRAND_CONFIG.defaultCity}
               </h2>
               <p className="section-lead">
                 Handing over your personal or brand-new car requires trust,
@@ -478,50 +589,64 @@ export default function App() {
                 {BRAND_CONFIG.appName} combines Customer and Driver mobile apps
                 with a centralized verification and dispatch console.
               </p>
+
+              <TiltedCard className="about-photo-wrap">
+                <div className="editorial-photo-frame">
+                  <img
+                    src="/images/about-night-wheel.jpg"
+                    alt="Driver steering a vehicle safely at night along city streets"
+                    className="editorial-photo"
+                  />
+                  <div className="photo-tag-bar">
+                    <span>Verified Dispatch</span>
+                    <span>
+                      {BRAND_CONFIG.defaultCity}, {BRAND_CONFIG.defaultState}
+                    </span>
+                  </div>
+                </div>
+              </TiltedCard>
             </div>
 
-            <div className="pillar-grid">
-              <div className="pillar-card">
-                <div className="pillar-title">Manual KYC Gate</div>
-                <p className="pillar-copy">
-                  Driving licence and ID documents are verified by operations
-                  before any driver can go online.
-                </p>
-              </div>
-              <div className="pillar-card">
-                <div className="pillar-title">Photo Accountability</div>
-                <p className="pillar-copy">
-                  Showroom deliveries record collection and delivery photos
-                  linked directly to the booking.
-                </p>
-              </div>
-              <div className="pillar-card">
-                <div className="pillar-title">iOS and Android</div>
-                <p className="pillar-copy">
-                  Dedicated Customer and Driver mobile applications built for
-                  both platforms.
-                </p>
-              </div>
-              <div className="pillar-card">
-                <div className="pillar-title">Clear Pune Fares</div>
-                <p className="pillar-copy">
-                  Upfront estimates calculated before submission with offline
-                  Cash or UPI settlement.
-                </p>
-              </div>
+            <div className="guarantees-list">
+              {OPERATIONAL_GUARANTEES.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <SpotlightCard key={item.title} className="guarantee-row">
+                    <div className="guarantee-row-inner">
+                      <div className="guarantee-icon-box">
+                        <Icon size={20} strokeWidth={2} />
+                      </div>
+                      <div>
+                        <h3 className="guarantee-title">{item.title}</h3>
+                        <p className="guarantee-copy">{item.copy}</p>
+                      </div>
+                    </div>
+                  </SpotlightCard>
+                );
+              })}
             </div>
           </div>
         </section>
 
-        <section id="faq" className="section-pad" style={{ paddingTop: 0 }}>
-          <div className="container" style={{ maxWidth: 820 }}>
-            <h2 className="section-heading">Common questions</h2>
+        {/* FAQ — Editorial Split */}
+        <section id="faq" className="section-pad faq-section">
+          <div className="container faq-split-grid">
+            <div>
+              <h2 className="section-heading">Common questions</h2>
+              <p className="section-lead" style={{ marginTop: 14 }}>
+                Everything you need to know about booking a verified driver or
+                scheduling a dealership handover in {BRAND_CONFIG.defaultCity}.
+              </p>
+            </div>
 
             <div className="faq-list">
               {FAQS.map((item, idx) => {
                 const isOpen = openFaq === idx;
                 return (
-                  <div key={item.q} className="faq-item">
+                  <div
+                    key={item.q}
+                    className={`faq-item ${isOpen ? "is-open" : ""}`}
+                  >
                     <button
                       type="button"
                       className="faq-trigger"
@@ -529,7 +654,12 @@ export default function App() {
                       onClick={() => setOpenFaq(isOpen ? null : idx)}
                     >
                       <span>{item.q}</span>
-                      <span aria-hidden="true">{isOpen ? "−" : "+"}</span>
+                      <ChevronDown
+                        size={18}
+                        strokeWidth={2}
+                        className="faq-chevron"
+                        aria-hidden="true"
+                      />
                     </button>
                     {isOpen && <div className="faq-body">{item.a}</div>}
                   </div>
@@ -545,13 +675,7 @@ export default function App() {
           <p className="footer-statement">
             Verified drivers for your car, across {BRAND_CONFIG.defaultCity}.
           </p>
-          <p
-            style={{
-              margin: 0,
-              fontSize: 15,
-              color: "color-mix(in oklab, var(--color-paper) 75%, transparent)"
-            }}
-          >
+          <p className="footer-tagline">
             {BRAND_CONFIG.tagline} · {BRAND_CONFIG.defaultCity},{" "}
             {BRAND_CONFIG.defaultState}.
           </p>
@@ -566,46 +690,5 @@ export default function App() {
         </div>
       </footer>
     </div>
-  );
-}
-
-function ArrowRightIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      aria-hidden="true"
-    >
-      <path
-        d="M5 12h14M13 5l7 7-7 7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function CheckIcon() {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="var(--color-accent)"
-      strokeWidth="2.4"
-      style={{ flexShrink: 0, marginTop: 2 }}
-      aria-hidden="true"
-    >
-      <path
-        d="M20 6L9 17l-5-5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }
