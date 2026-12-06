@@ -1,75 +1,75 @@
-import React, { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import React from "react";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import type { Session } from "@supabase/supabase-js";
-import { supabase } from "./src/lib/supabase";
-import { TabBar, type ClientTab } from "./src/components/TabBar";
-import { LoginScreen } from "./src/screens/LoginScreen";
-import { HomeScreen } from "./src/screens/HomeScreen";
+import { FloatingBookingPill } from "./src/components/FloatingBookingPill";
+import { SideNav } from "./src/components/SideNav";
+import { TabBar } from "./src/components/TabBar";
+import {
+  ClientAppProvider,
+  useClientApp
+} from "./src/context/ClientAppContext";
 import { BookingsScreen } from "./src/screens/BookingsScreen";
+import { GarageScreen } from "./src/screens/GarageScreen";
+import { HomeScreen } from "./src/screens/HomeScreen";
+import { LoginScreen } from "./src/screens/LoginScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { theme } from "./src/theme/tokens";
 
+const DESKTOP_BREAKPOINT = 840;
+
+function ClientShell() {
+  const { width } = useWindowDimensions();
+  const isWide = width >= DESKTOP_BREAKPOINT;
+
+  const {
+    showAppShell,
+    activeTab,
+    setActiveTab,
+    activeBookings,
+    unreadCount
+  } = useClientApp();
+
+  if (!showAppShell) {
+    return <LoginScreen />;
+  }
+
+  return (
+    <View style={[styles.shell, isWide && styles.shellWide]}>
+      {isWide && <SideNav />}
+
+      <View style={styles.mainArea}>
+        <View style={[styles.content, isWide && styles.contentWide]}>
+          {activeTab === "home" && <HomeScreen />}
+          {activeTab === "bookings" && <BookingsScreen />}
+          {activeTab === "garage" && <GarageScreen />}
+          {activeTab === "profile" && <ProfileScreen />}
+        </View>
+
+        {!isWide && (
+          <View style={styles.floatingDock} pointerEvents="box-none">
+            <FloatingBookingPill />
+            <TabBar
+              activeTab={activeTab}
+              onSelect={setActiveTab}
+              activeBookingsCount={activeBookings.length}
+              unreadAlertsCount={unreadCount}
+            />
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
 export default function App() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [browsingGuest, setBrowsingGuest] = useState(false);
-  const [activeTab, setActiveTab] = useState<ClientTab>("home");
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session ?? null);
-    });
-
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, nextSession) => {
-        setSession(nextSession ?? null);
-        if (nextSession) {
-          setBrowsingGuest(false);
-        }
-      }
-    );
-
-    return () => {
-      listener.subscription.unsubscribe();
-    };
-  }, []);
-
-  const userId = session?.user?.id ?? null;
-  const showAppShell = Boolean(userId) || browsingGuest;
-
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.safe}>
         <StatusBar style="dark" />
-        {!showAppShell ? (
-          <LoginScreen onContinuePreview={() => setBrowsingGuest(true)} />
-        ) : (
-          <View style={styles.shell}>
-            <View style={styles.content}>
-              {activeTab === "home" && (
-                <HomeScreen
-                  userId={userId}
-                  onBookingCreated={() => setActiveTab("bookings")}
-                  onRequireLogin={() => setBrowsingGuest(false)}
-                />
-              )}
-              {activeTab === "bookings" && (
-                <BookingsScreen
-                  userId={userId}
-                  onRequireLogin={() => setBrowsingGuest(false)}
-                />
-              )}
-              {activeTab === "profile" && (
-                <ProfileScreen
-                  userId={userId}
-                  onRequireLogin={() => setBrowsingGuest(false)}
-                />
-              )}
-            </View>
-            <TabBar activeTab={activeTab} onSelect={setActiveTab} />
-          </View>
-        )}
+        <ClientAppProvider>
+          <ClientShell />
+        </ClientAppProvider>
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -81,9 +81,32 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.background
   },
   shell: {
-    flex: 1
+    flex: 1,
+    minWidth: 0
+  },
+  shellWide: {
+    flexDirection: "row"
+  },
+  mainArea: {
+    flex: 1,
+    minWidth: 0,
+    overflow: "hidden",
+    position: "relative"
   },
   content: {
-    flex: 1
+    flex: 1,
+    minWidth: 0,
+    overflow: "hidden"
+  },
+  contentWide: {
+    width: "100%",
+    maxWidth: 1120,
+    alignSelf: "center"
+  },
+  floatingDock: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0
   }
 });
