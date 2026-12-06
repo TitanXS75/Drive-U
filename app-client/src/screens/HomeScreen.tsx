@@ -36,6 +36,7 @@ export function HomeScreen() {
     setActiveTab,
     setBookingsSubTab,
     setGarageSubTab,
+    openProfileRoute,
     profile,
     appSettings,
     fareRules,
@@ -479,7 +480,7 @@ export function HomeScreen() {
               <Text style={typography.sectionTitle}>
                 Built for Safe Pune Drives
               </Text>
-              <Pressable onPress={() => setActiveTab("profile")}>
+              <Pressable onPress={() => openProfileRoute("safety")}>
                 <Text style={styles.linkText}>Safety &amp; SOS</Text>
               </Pressable>
             </View>

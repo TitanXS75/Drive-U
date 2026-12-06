@@ -16,6 +16,11 @@ import { GarageScreen } from "./src/screens/GarageScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
+import { ProfileAccountScreen } from "./src/screens/profile/ProfileAccountScreen";
+import { ProfileHelpScreen } from "./src/screens/profile/ProfileHelpScreen";
+import { ProfileNotificationsScreen } from "./src/screens/profile/ProfileNotificationsScreen";
+import { ProfileSafetyScreen } from "./src/screens/profile/ProfileSafetyScreen";
+import { ProfileSettingsScreen } from "./src/screens/profile/ProfileSettingsScreen";
 import { theme } from "./src/theme/tokens";
 import type { ClientTab } from "./src/types/clientApp";
 
@@ -31,6 +36,8 @@ function ClientShell() {
     setActiveTab,
     activeBookingRoute,
     closeBookingRoute,
+    activeProfileRoute,
+    closeProfileRoute,
     activeBookings,
     unreadCount
   } = useClientApp();
@@ -41,9 +48,12 @@ function ClientShell() {
 
   const inDedicatedBookingPage =
     activeTab === "home" && Boolean(activeBookingRoute);
+  const inDedicatedProfilePage =
+    activeTab === "profile" && Boolean(activeProfileRoute);
 
   function handleSelectTab(tab: ClientTab) {
     closeBookingRoute();
+    closeProfileRoute();
     setActiveTab(tab);
   }
 
@@ -64,10 +74,25 @@ function ClientShell() {
             )}
           {activeTab === "bookings" && <BookingsScreen />}
           {activeTab === "garage" && <GarageScreen />}
-          {activeTab === "profile" && <ProfileScreen />}
+          {activeTab === "profile" && !activeProfileRoute && <ProfileScreen />}
+          {activeTab === "profile" && activeProfileRoute === "account" && (
+            <ProfileAccountScreen />
+          )}
+          {activeTab === "profile" && activeProfileRoute === "settings" && (
+            <ProfileSettingsScreen />
+          )}
+          {activeTab === "profile" && activeProfileRoute === "notifications" && (
+            <ProfileNotificationsScreen />
+          )}
+          {activeTab === "profile" && activeProfileRoute === "safety" && (
+            <ProfileSafetyScreen />
+          )}
+          {activeTab === "profile" && activeProfileRoute === "help" && (
+            <ProfileHelpScreen />
+          )}
         </View>
 
-        {!isWide && !inDedicatedBookingPage && (
+        {!isWide && !inDedicatedBookingPage && !inDedicatedProfilePage && (
           <View style={styles.floatingDock} pointerEvents="box-none">
             <FloatingBookingPill />
             <TabBar

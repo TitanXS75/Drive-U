@@ -31,6 +31,7 @@ import type {
   GarageSubTab,
   HomeSubTab,
   NotificationPreferences,
+  ProfileSectionRoute,
   ProfileSubTab,
   SavedAddress,
   SavedCar,
@@ -102,6 +103,10 @@ interface ClientAppContextValue {
   ) => void;
   closeBookingRoute: () => void;
 
+  activeProfileRoute: ProfileSectionRoute | null;
+  openProfileRoute: (section: ProfileSectionRoute) => void;
+  closeProfileRoute: () => void;
+
   savedCars: SavedCar[];
   addSavedCar: (car: Omit<SavedCar, "id">) => void;
   removeSavedCar: (id: string) => void;
@@ -163,6 +168,8 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
     useState<BookingDraftPrefill | null>(null);
   const [activeBookingRoute, setActiveBookingRoute] =
     useState<ActiveBookingRoute | null>(null);
+  const [activeProfileRoute, setActiveProfileRoute] =
+    useState<ProfileSectionRoute | null>(null);
 
   const [savedCars, setSavedCars] = useState<SavedCar[]>([]);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
@@ -478,6 +485,16 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
     setActiveBookingRoute(null);
   }, []);
 
+  const openProfileRoute = useCallback((section: ProfileSectionRoute) => {
+    setActiveBookingRoute(null);
+    setActiveTab("profile");
+    setActiveProfileRoute(section);
+  }, []);
+
+  const closeProfileRoute = useCallback(() => {
+    setActiveProfileRoute(null);
+  }, []);
+
   const addSavedCar = useCallback(
     (car: Omit<SavedCar, "id">) => {
       setSavedCars((prev) => {
@@ -711,6 +728,9 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
     activeBookingRoute,
     openBookingRoute,
     closeBookingRoute,
+    activeProfileRoute,
+    openProfileRoute,
+    closeProfileRoute,
     savedCars,
     addSavedCar,
     removeSavedCar,

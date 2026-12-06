@@ -17,7 +17,7 @@ import type {
   ClientTab,
   GarageSubTab,
   HomeSubTab,
-  ProfileSubTab
+  ProfileSectionRoute
 } from "../types/clientApp";
 import { AppIcon, type AppIconName } from "./ui/AppIcon";
 import { Badge } from "./ui/Badge";
@@ -70,7 +70,13 @@ const NAV_ITEMS: NavItem[] = [
     label: "Profile & Settings",
     icon: "person-circle-outline",
     activeIcon: "person-circle",
-    subItems: []
+    subItems: [
+      { key: "account", label: "Account" },
+      { key: "settings", label: "Settings" },
+      { key: "notifications", label: "Notifications" },
+      { key: "safety", label: "Safety & SOS" },
+      { key: "help", label: "Help & FAQs" }
+    ]
   }
 ];
 
@@ -248,8 +254,9 @@ export function SideNav() {
     setBookingsSubTab,
     garageSubTab,
     setGarageSubTab,
-    profileSubTab,
-    setProfileSubTab,
+    activeProfileRoute,
+    openProfileRoute,
+    closeProfileRoute,
     activeBookings,
     unreadCount,
     savedCars,
@@ -284,12 +291,13 @@ export function SideNav() {
       case "garage":
         return garageSubTab;
       case "profile":
-        return profileSubTab;
+        return activeProfileRoute ?? "";
     }
   }
 
   function handlePressTab(tab: ClientTab) {
     closeBookingRoute();
+    closeProfileRoute();
     if (activeTab === tab) {
       setExpandedTab((prev) => (prev === tab ? null : tab));
     } else {
@@ -303,6 +311,7 @@ export function SideNav() {
     setExpandedTab(tab);
     switch (tab) {
       case "home":
+        closeProfileRoute();
         if (subKey === "book_driver") {
           openBookingRoute("driver_for_my_car", "in_city");
         } else if (subKey === "book_showroom") {
@@ -313,13 +322,17 @@ export function SideNav() {
         }
         break;
       case "bookings":
+        closeBookingRoute();
+        closeProfileRoute();
         setBookingsSubTab(subKey as BookingsSubTab);
         break;
       case "garage":
+        closeBookingRoute();
+        closeProfileRoute();
         setGarageSubTab(subKey as GarageSubTab);
         break;
       case "profile":
-        setProfileSubTab(subKey as ProfileSubTab);
+        openProfileRoute(subKey as ProfileSectionRoute);
         break;
     }
   }

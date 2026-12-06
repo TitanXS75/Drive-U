@@ -12,6 +12,8 @@ export type ProfileSubTab =
   | "safety"
   | "help";
 
+export type ProfileSectionRoute = ProfileSubTab;
+
 export type AppLanguage = "en" | "mr" | "hi";
 
 export interface NotificationPreferences {

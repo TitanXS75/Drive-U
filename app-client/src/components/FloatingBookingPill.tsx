@@ -12,6 +12,7 @@ export function FloatingBookingPill() {
     setActiveTab,
     setBookingsSubTab,
     closeBookingRoute,
+    closeProfileRoute,
     loadBookingDetails
   } = useClientApp();
 
@@ -25,6 +26,7 @@ export function FloatingBookingPill() {
       accessibilityLabel={`Track active booking ${liveBooking.booking_code}`}
       onPress={() => {
         closeBookingRoute();
+        closeProfileRoute();
         setBookingsSubTab("active");
         setActiveTab("bookings");
         loadBookingDetails(liveBooking);
