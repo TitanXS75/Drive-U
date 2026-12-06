@@ -45,6 +45,7 @@ export function HomeScreen() {
     loadBookingDetails,
     savedCars,
     savedAddresses,
+    favouriteDrivers,
     openBookingRoute,
     applyBookingPrefill,
     notifications,
@@ -473,6 +474,39 @@ export function HomeScreen() {
               </SectionCard>
             </View>
           </View>
+
+          {favouriteDrivers.length > 0 && (
+            <SectionCard>
+              <View style={styles.rowBetween}>
+                <Text style={typography.sectionTitle}>Favourite Drivers</Text>
+                <Badge
+                  label={`${favouriteDrivers.length} Saved`}
+                  tone="accent"
+                />
+              </View>
+              <Text style={typography.caption}>
+                Tap a saved driver to start a booking with them requested.
+              </Text>
+              <View style={styles.wrapChips}>
+                {favouriteDrivers.map((drv) => (
+                  <Pressable
+                    key={drv.id}
+                    onPress={() => openBookingRoute("driver_for_my_car", "in_city")}
+                    style={styles.placeChip}
+                  >
+                    <AppIcon
+                      name="heart"
+                      size={14}
+                      color={theme.colors.danger}
+                    />
+                    <Text style={styles.placeChipText}>
+                      {drv.fullName} · {drv.homeZone}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </SectionCard>
+          )}
 
           {/* Trust & Safety Strip */}
           <SectionCard tone="warm">

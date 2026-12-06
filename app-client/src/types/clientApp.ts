@@ -22,9 +22,31 @@ export interface NotificationPreferences {
   scheduleReminders: boolean;
 }
 
+export type DriverSpokenLanguage = "any" | "marathi" | "hindi" | "english";
+
+export type VehicleBodyType = "hatchback" | "sedan" | "suv" | "luxury";
+
+export interface FavouriteDriver {
+  id: string;
+  fullName: string;
+  phone: string;
+  homeZone: string;
+  experienceYears: number;
+  lastBookingCode?: string;
+}
+
+export interface TripReview {
+  bookingId: string;
+  rating: number;
+  tags: string[];
+  comment?: string;
+  createdAt: string;
+}
+
 export interface ClientAppSettings {
   language: AppLanguage;
   defaultTransmission: "manual" | "automatic";
+  preferredDriverLanguage: DriverSpokenLanguage;
   notifications: NotificationPreferences;
 }
 

@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
   Linking,
   Pressable,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -17,7 +18,12 @@ import {
   type BookingStatus
 } from "@drivepro/shared";
 import { useClientApp } from "../context/ClientAppContext";
-import { CUSTOMER_CANCEL_REASONS } from "../data/clientCatalog";
+import {
+  CUSTOMER_CANCEL_REASONS,
+  ONGOING_ISSUE_TYPES,
+  SCHEDULE_PRESETS,
+  TRIP_REVIEW_TAGS
+} from "../data/clientCatalog";
 import { theme, typography } from "../theme/tokens";
 import { AppIcon } from "./ui/AppIcon";
 import { Badge } from "./ui/Badge";
@@ -53,6 +59,10 @@ export function BookingDetailSheet({
     detailPhotos,
     detailHistory,
     loadingDetails,
+    favouriteDrivers,
+    toggleFavouriteDriver,
+    tripReviews,
+    saveTripReview,
     cancelBooking
   } = useClientApp();
 
@@ -63,6 +73,32 @@ export function BookingDetailSheet({
   const [customNote, setCustomNote] = useState("");
   const [submittingCancel, setSubmittingCancel] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+
+  const [issueMode, setIssueMode] = useState(false);
+  const [selectedIssue, setSelectedIssue] = useState<string>(
+    ONGOING_ISSUE_TYPES[0]
+  );
+  const [rescheduleMode, setRescheduleMode] = useState(false);
+  const [rescheduleSlot, setRescheduleSlot] = useState<string>(
+    SCHEDULE_PRESETS[0].label
+  );
+
+  const existingReview = booking ? tripReviews[booking.id] : undefined;
+  const [rating, setRating] = useState<number>(existingReview?.rating ?? 5);
+  const [reviewTags, setReviewTags] = useState<string[]>(
+    existingReview?.tags ?? []
+  );
+  const [reviewComment, setReviewComment] = useState<string>(
+    existingReview?.comment ?? ""
+  );
+  const [reviewSavedMsg, setReviewSavedMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setRating(existingReview?.rating ?? 5);
+    setReviewTags(existingReview?.tags ?? []);
+    setReviewComment(existingReview?.comment ?? "");
+    setReviewSavedMsg(null);
+  }, [booking?.id, existingReview]);
 
   const milestoneSequence = useMemo<BookingStatus[]>(() => {
     if (!booking) return [];
@@ -127,8 +163,48 @@ export function BookingDetailSheet({
 
   function handleClose() {
     setCancellingMode(false);
+    setIssueMode(false);
+    setRescheduleMode(false);
     setCancelError(null);
     onClose();
+  }
+
+  async function handleShareTrip() {
+    if (!booking) return;
+    const lines = [
+      `${BRAND_CONFIG.appName} Trip Details (${booking.booking_code})`,
+      `Status: ${BOOKING_STATUS_LABELS[booking.status]}`,
+      `Pickup: ${booking.pickup_address}`,
+      `Drop: ${booking.destination_address}`,
+      booking.scheduled_at
+        ? `Scheduled: ${formatDateTime(booking.scheduled_at)}`
+        : null,
+      detailDriver
+        ? `Driver: ${detailDriver.full_name} (${detailDriver.phone})`
+        : null
+    ].filter(Boolean);
+    await Share.share({
+      title: `${BRAND_CONFIG.appName} ${booking.booking_code}`,
+      message: lines.join("\n")
+    }).catch(() => {});
+  }
+
+  function toggleReviewTag(tag: string) {
+    setReviewTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  }
+
+  function handleSaveReview() {
+    if (!booking) return;
+    saveTripReview({
+      bookingId: booking.id,
+      rating,
+      tags: reviewTags,
+      comment: reviewComment.trim() || undefined,
+      createdAt: new Date().toISOString()
+    });
+    setReviewSavedMsg("Thank you! Your trip rating has been saved.");
   }
 
   if (!booking) {
@@ -141,6 +217,10 @@ export function BookingDetailSheet({
 
   const isShowroom = booking.service_type === "showroom_delivery";
   const isCancelled = booking.status === "cancelled";
+  const isCompleted = booking.status === "trip_completed";
+  const isFavouriteDriver = Boolean(
+    detailDriver && favouriteDrivers.some((d) => d.id === detailDriver.id)
+  );
   const currentIdx = milestoneSequence.indexOf(booking.status);
   const cancelNote = detailHistory.find(
     (entry) => entry.to_status === "cancelled"
@@ -183,7 +263,43 @@ export function BookingDetailSheet({
         <SectionCard tone="warm">
           <View style={styles.rowBetween}>
             <Text style={typography.sectionTitle}>Assigned Driver</Text>
-            <Badge label="KYC Verified" tone="accent" />
+            <View style={styles.badgeRow}>
+              <Badge label="KYC Verified" tone="accent" />
+              {detailDriver && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    isFavouriteDriver
+                      ? "Remove from favourite drivers"
+                      : "Save as favourite driver"
+                  }
+                  onPress={() =>
+                    toggleFavouriteDriver({
+                      id: detailDriver.id,
+                      fullName: detailDriver.full_name,
+                      phone: detailDriver.phone,
+                      homeZone: detailDriver.home_zone,
+                      experienceYears: detailDriver.experience_years,
+                      lastBookingCode: booking.booking_code
+                    })
+                  }
+                  style={styles.favChip}
+                >
+                  <AppIcon
+                    name={isFavouriteDriver ? "heart" : "heart-outline"}
+                    size={14}
+                    color={
+                      isFavouriteDriver
+                        ? theme.colors.danger
+                        : theme.colors.textSecondary
+                    }
+                  />
+                  <Text style={typography.caption}>
+                    {isFavouriteDriver ? "Favourite" : "Save"}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
           </View>
           {loadingDetails && !detailDriver ? (
             <ActivityIndicator color={theme.colors.primary} />
@@ -491,6 +607,236 @@ export function BookingDetailSheet({
         </SectionCard>
       )}
 
+      {/* Share Trip & Active Controls */}
+      {!isCancelled && !isCompleted && (
+        <View style={styles.actionRow}>
+          <Button
+            title="Share Trip Details"
+            variant="secondary"
+            size="sm"
+            icon="share-social-outline"
+            style={styles.flex1}
+            onPress={handleShareTrip}
+          />
+          <Button
+            title={issueMode ? "Hide Issue" : "Report Issue"}
+            variant="outline"
+            size="sm"
+            icon="flag-outline"
+            style={styles.flex1}
+            onPress={() => setIssueMode((v) => !v)}
+          />
+        </View>
+      )}
+
+      {!isCancelled && !isCompleted && issueMode && (
+        <SectionCard tone="warm">
+          <Text style={typography.sectionTitle}>Report Active Ride Issue</Text>
+          <View style={styles.reasonWrap}>
+            {ONGOING_ISSUE_TYPES.map((issue) => {
+              const active = selectedIssue === issue;
+              return (
+                <Pressable
+                  key={issue}
+                  onPress={() => setSelectedIssue(issue)}
+                  style={[
+                    styles.reasonChip,
+                    active && styles.reasonChipActive
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.reasonText,
+                      active && styles.reasonTextActive
+                    ]}
+                  >
+                    {issue}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={styles.actionRow}>
+            <Button
+              title="Call Dispatch"
+              variant="primary"
+              size="sm"
+              icon="call"
+              style={styles.flex1}
+              onPress={() =>
+                Linking.openURL(`tel:${BRAND_CONFIG.supportPhone}`).catch(
+                  () => {}
+                )
+              }
+            />
+            <Button
+              title="Email Issue"
+              variant="outline"
+              size="sm"
+              icon="mail-outline"
+              style={styles.flex1}
+              onPress={() =>
+                Linking.openURL(
+                  `mailto:${BRAND_CONFIG.supportEmail}?subject=${encodeURIComponent(
+                    `[${booking.booking_code}] Ride Issue: ${selectedIssue}`
+                  )}`
+                ).catch(() => {})
+              }
+            />
+          </View>
+        </SectionCard>
+      )}
+
+      {booking.booking_timing === "scheduled" &&
+        (booking.status === "request_submitted" ||
+          booking.status === "driver_assigned") && (
+          <>
+            <Button
+              title={
+                rescheduleMode
+                  ? "Close Reschedule"
+                  : "Request Reschedule Slot"
+              }
+              variant="outline"
+              size="sm"
+              icon="calendar-outline"
+              onPress={() => setRescheduleMode((v) => !v)}
+            />
+            {rescheduleMode && (
+              <SectionCard tone="muted">
+                <Text style={typography.sectionTitle}>
+                  Select New Preferred Window
+                </Text>
+                <View style={styles.reasonWrap}>
+                  {SCHEDULE_PRESETS.map((p) => {
+                    const active = rescheduleSlot === p.label;
+                    return (
+                      <Pressable
+                        key={p.key}
+                        onPress={() => setRescheduleSlot(p.label)}
+                        style={[
+                          styles.reasonChip,
+                          active && styles.reasonChipActive
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.reasonText,
+                            active && styles.reasonTextActive
+                          ]}
+                        >
+                          {p.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <View style={styles.actionRow}>
+                  <Button
+                    title="Send to Dispatch"
+                    variant="secondary"
+                    size="sm"
+                    icon="mail-outline"
+                    style={styles.flex1}
+                    onPress={() =>
+                      Linking.openURL(
+                        `mailto:${BRAND_CONFIG.supportEmail}?subject=${encodeURIComponent(
+                          `Reschedule Request ${booking.booking_code}`
+                        )}&body=${encodeURIComponent(
+                          `Please reschedule booking ${booking.booking_code} to: ${rescheduleSlot}`
+                        )}`
+                      ).catch(() => {})
+                    }
+                  />
+                  <Button
+                    title="Call Dispatch"
+                    variant="outline"
+                    size="sm"
+                    icon="call"
+                    style={styles.flex1}
+                    onPress={() =>
+                      Linking.openURL(`tel:${BRAND_CONFIG.supportPhone}`).catch(
+                        () => {}
+                      )
+                    }
+                  />
+                </View>
+              </SectionCard>
+            )}
+          </>
+        )}
+
+      {/* Completed Trip Rating */}
+      {isCompleted && (
+        <SectionCard tone="warm">
+          <View style={styles.rowBetween}>
+            <Text style={typography.sectionTitle}>Rate Your Trip</Text>
+            {existingReview && <Badge label="Rated" tone="accent" />}
+          </View>
+          <View style={styles.starRow}>
+            {[1, 2, 3, 4, 5].map((star) => (
+              <Pressable
+                key={star}
+                accessibilityRole="button"
+                accessibilityLabel={`Rate ${star} stars`}
+                onPress={() => setRating(star)}
+                style={styles.starBtn}
+              >
+                <AppIcon
+                  name={star <= rating ? "star" : "star-outline"}
+                  size={24}
+                  color={
+                    star <= rating
+                      ? theme.colors.warning
+                      : theme.colors.textMuted
+                  }
+                />
+              </Pressable>
+            ))}
+          </View>
+          <View style={styles.reasonWrap}>
+            {TRIP_REVIEW_TAGS.map((tag) => {
+              const active = reviewTags.includes(tag);
+              return (
+                <Pressable
+                  key={tag}
+                  onPress={() => toggleReviewTag(tag)}
+                  style={[
+                    styles.reasonChip,
+                    active && styles.reasonChipActive
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.reasonText,
+                      active && styles.reasonTextActive
+                    ]}
+                  >
+                    {tag}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <TextInput
+            style={styles.input}
+            value={reviewComment}
+            onChangeText={setReviewComment}
+            placeholder="Share feedback on driver punctuality or car handling"
+            placeholderTextColor={theme.colors.textMuted}
+          />
+          {reviewSavedMsg && (
+            <Text style={typography.caption}>{reviewSavedMsg}</Text>
+          )}
+          <Button
+            title={existingReview ? "Update Rating" : "Save Trip Rating"}
+            variant="accent"
+            size="sm"
+            onPress={handleSaveReview}
+          />
+        </SectionCard>
+      )}
+
       {/* Cancel Flow */}
       {canCancel && !cancellingMode && (
         <Button
@@ -717,5 +1063,23 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 13,
     color: theme.colors.danger
+  },
+  favChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: theme.radius.pill,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.card
+  },
+  starRow: {
+    flexDirection: "row",
+    gap: 8
+  },
+  starBtn: {
+    padding: 4
   }
 });

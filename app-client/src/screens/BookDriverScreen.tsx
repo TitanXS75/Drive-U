@@ -26,12 +26,21 @@ import { useClientApp } from "../context/ClientAppContext";
 import {
   computePresetIso,
   DRIVE_TRAVEL_MODES,
+  DRIVER_SPOKEN_LANGUAGES,
+  DURATION_USAGE_OPTIONS,
   OUTSTATION_CORRIDORS,
-  SCHEDULE_PRESETS
+  PUNE_POPULAR_HUBS,
+  SCHEDULE_PRESETS,
+  VEHICLE_BODY_TYPES
 } from "../data/clientCatalog";
 import { supabase } from "../lib/supabase";
 import { theme, typography } from "../theme/tokens";
-import type { SavedCar, TravelMode } from "../types/clientApp";
+import type {
+  DriverSpokenLanguage,
+  SavedCar,
+  TravelMode,
+  VehicleBodyType
+} from "../types/clientApp";
 
 const AIRPORT_ADDRESS = "Pune International Airport (PNQ), Lohegaon";
 
@@ -50,6 +59,7 @@ export function BookDriverScreen() {
     appSettings,
     savedCars,
     savedAddresses,
+    favouriteDrivers,
     activeBookingRoute,
     closeBookingRoute,
     bookingDraftPrefill,
@@ -93,6 +103,15 @@ export function BookDriverScreen() {
   const [otherContact, setOtherContact] = useState("");
   const [selectedCarLabel, setSelectedCarLabel] = useState<string | null>(
     primaryCar ? `${primaryCar.make} ${primaryCar.model}` : null
+  );
+  const [vehicleBodyType, setVehicleBodyType] =
+    useState<VehicleBodyType>("sedan");
+  const [driverLanguagePref, setDriverLanguagePref] =
+    useState<DriverSpokenLanguage>(appSettings.preferredDriverLanguage);
+  const [usageDuration, setUsageDuration] = useState<string>("Point-to-Point");
+  const [petFriendly, setPetFriendly] = useState(false);
+  const [preferredDriverName, setPreferredDriverName] = useState<string | null>(
+    null
   );
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -191,8 +210,15 @@ export function BookDriverScreen() {
 
     const noteParts = [
       `Mode: ${currentModeConfig.title}`,
+      usageDuration !== "Point-to-Point" ? `Duration: ${usageDuration}` : null,
+      `Car Type: ${vehicleBodyType}`,
       `Transmission: ${transmissionPref}`,
       selectedCarLabel ? `Car: ${selectedCarLabel}` : null,
+      driverLanguagePref !== "any"
+        ? `Driver Language: ${driverLanguagePref}`
+        : null,
+      preferredDriverName ? `Preferred Driver: ${preferredDriverName}` : null,
+      petFriendly ? "Pet-friendly ride requested" : null,
       travelMode === "airport" && flightNumber.trim()
         ? `Flight: ${flightNumber.trim()}`
         : null,
@@ -504,25 +530,32 @@ export function BookDriverScreen() {
                 )}
 
                 <Text style={typography.label}>Pickup Address</Text>
-                {savedAddresses.length > 0 && (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.chipScroll}
-                  >
-                    {savedAddresses.map((addr) => (
-                      <Pressable
-                        key={`pu-${addr.id}`}
-                        onPress={() => setPickupAddress(addr.address)}
-                        style={styles.miniChip}
-                      >
-                        <Text style={styles.miniChipText}>
-                          Pickup: {addr.label}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </ScrollView>
-                )}
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.chipScroll}
+                >
+                  {savedAddresses.map((addr) => (
+                    <Pressable
+                      key={`pu-${addr.id}`}
+                      onPress={() => setPickupAddress(addr.address)}
+                      style={styles.miniChip}
+                    >
+                      <Text style={styles.miniChipText}>
+                        Saved: {addr.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                  {PUNE_POPULAR_HUBS.map((hub) => (
+                    <Pressable
+                      key={`pu-hub-${hub.label}`}
+                      onPress={() => setPickupAddress(hub.address)}
+                      style={styles.miniChip}
+                    >
+                      <Text style={styles.miniChipText}>{hub.label}</Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
                 <TextInput
                   style={styles.input}
                   value={pickupAddress}
@@ -532,25 +565,32 @@ export function BookDriverScreen() {
                 />
 
                 <Text style={typography.label}>Destination Address</Text>
-                {savedAddresses.length > 0 && (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.chipScroll}
-                  >
-                    {savedAddresses.map((addr) => (
-                      <Pressable
-                        key={`dr-${addr.id}`}
-                        onPress={() => setDestinationAddress(addr.address)}
-                        style={styles.miniChip}
-                      >
-                        <Text style={styles.miniChipText}>
-                          Drop: {addr.label}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </ScrollView>
-                )}
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.chipScroll}
+                >
+                  {savedAddresses.map((addr) => (
+                    <Pressable
+                      key={`dr-${addr.id}`}
+                      onPress={() => setDestinationAddress(addr.address)}
+                      style={styles.miniChip}
+                    >
+                      <Text style={styles.miniChipText}>
+                        Saved: {addr.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                  {PUNE_POPULAR_HUBS.map((hub) => (
+                    <Pressable
+                      key={`dr-hub-${hub.label}`}
+                      onPress={() => setDestinationAddress(hub.address)}
+                      style={styles.miniChip}
+                    >
+                      <Text style={styles.miniChipText}>{hub.label}</Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
                 <TextInput
                   style={styles.input}
                   value={destinationAddress}
@@ -558,6 +598,39 @@ export function BookDriverScreen() {
                   placeholder="e.g. Koregaon Park, Pune"
                   placeholderTextColor={theme.colors.textMuted}
                 />
+
+                {(tripType === "round_trip" ||
+                  travelMode === "outstation") && (
+                  <View style={styles.quickBlock}>
+                    <Text style={typography.label}>
+                      Estimated Usage Package
+                    </Text>
+                    <View style={styles.wrapChips}>
+                      {DURATION_USAGE_OPTIONS.map((opt) => {
+                        const active = usageDuration === opt;
+                        return (
+                          <Pressable
+                            key={opt}
+                            onPress={() => setUsageDuration(opt)}
+                            style={[
+                              styles.miniChip,
+                              active && styles.miniChipActive
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.miniChipText,
+                                active && styles.miniChipTextActive
+                              ]}
+                            >
+                              {opt}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                )}
 
                 <Text style={typography.label}>Estimated Distance (km)</Text>
                 <TextInput
@@ -615,6 +688,32 @@ export function BookDriverScreen() {
                   </View>
                 )}
 
+                <Text style={typography.label}>Car Type</Text>
+                <View style={styles.wrapChips}>
+                  {VEHICLE_BODY_TYPES.map((vt) => {
+                    const active = vehicleBodyType === vt.key;
+                    return (
+                      <Pressable
+                        key={vt.key}
+                        onPress={() => setVehicleBodyType(vt.key)}
+                        style={[
+                          styles.miniChip,
+                          active && styles.miniChipActive
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.miniChipText,
+                            active && styles.miniChipTextActive
+                          ]}
+                        >
+                          {vt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
                 <Text style={typography.label}>Car Transmission</Text>
                 <View style={styles.chipRow}>
                   {(["manual", "automatic"] as const).map((tx) => (
@@ -636,6 +735,83 @@ export function BookDriverScreen() {
                       </Text>
                     </Pressable>
                   ))}
+                </View>
+
+                <Text style={typography.label}>
+                  Driver Spoken Language Preference
+                </Text>
+                <View style={styles.wrapChips}>
+                  {DRIVER_SPOKEN_LANGUAGES.map((lang) => {
+                    const active = driverLanguagePref === lang.key;
+                    return (
+                      <Pressable
+                        key={lang.key}
+                        onPress={() => setDriverLanguagePref(lang.key)}
+                        style={[
+                          styles.miniChip,
+                          active && styles.miniChipActive
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.miniChipText,
+                            active && styles.miniChipTextActive
+                          ]}
+                        >
+                          {lang.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                {favouriteDrivers.length > 0 && (
+                  <View style={styles.quickBlock}>
+                    <Text style={typography.label}>
+                      Request a Favourite Driver (optional)
+                    </Text>
+                    <View style={styles.wrapChips}>
+                      {favouriteDrivers.map((drv) => {
+                        const active = preferredDriverName === drv.fullName;
+                        return (
+                          <Pressable
+                            key={drv.id}
+                            onPress={() =>
+                              setPreferredDriverName(
+                                active ? null : drv.fullName
+                              )
+                            }
+                            style={[
+                              styles.miniChip,
+                              active && styles.miniChipActive
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.miniChipText,
+                                active && styles.miniChipTextActive
+                              ]}
+                            >
+                              {drv.fullName}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                )}
+
+                <View style={styles.toggleRow}>
+                  <View style={styles.flex1}>
+                    <Text style={typography.label}>Pet on Board</Text>
+                    <Text style={typography.caption}>
+                      Notifies dispatch to assign a pet-comfortable driver
+                    </Text>
+                  </View>
+                  <Switch
+                    value={petFriendly}
+                    onValueChange={setPetFriendly}
+                  />
                 </View>
 
                 <View style={styles.toggleRow}>

@@ -28,6 +28,7 @@ import type {
   ClientNotificationItem,
   ClientTab,
   EmergencyContact,
+  FavouriteDriver,
   GarageSubTab,
   HomeSubTab,
   NotificationPreferences,
@@ -35,12 +36,14 @@ import type {
   ProfileSubTab,
   SavedAddress,
   SavedCar,
-  TravelMode
+  TravelMode,
+  TripReview
 } from "../types/clientApp";
 
 const DEFAULT_SETTINGS: ClientAppSettings = {
   language: "en",
   defaultTransmission: "manual",
+  preferredDriverLanguage: "any",
   notifications: {
     tripStatusAlerts: true,
     driverArrivalAlerts: true,
@@ -120,6 +123,12 @@ interface ClientAppContextValue {
   addEmergencyContact: (contact: Omit<EmergencyContact, "id">) => void;
   removeEmergencyContact: (id: string) => void;
 
+  favouriteDrivers: FavouriteDriver[];
+  toggleFavouriteDriver: (driver: FavouriteDriver) => void;
+
+  tripReviews: Record<string, TripReview>;
+  saveTripReview: (review: TripReview) => void;
+
   notifications: ClientNotificationItem[];
   unreadCount: number;
   markNotificationRead: (id: string) => void;
@@ -174,6 +183,8 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
   const [savedCars, setSavedCars] = useState<SavedCar[]>([]);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [emergencyContacts, setEmergencyContacts] = useState<EmergencyContact[]>([]);
+  const [favouriteDrivers, setFavouriteDrivers] = useState<FavouriteDriver[]>([]);
+  const [tripReviews, setTripReviews] = useState<Record<string, TripReview>>({});
   const [notifications, setNotifications] = useState<ClientNotificationItem[]>([]);
   const [appSettings, setAppSettings] =
     useState<ClientAppSettings>(DEFAULT_SETTINGS);
@@ -203,25 +214,39 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     async function hydrateLocalStore() {
-      const [cars, addresses, contacts, storedSettings] = await Promise.all([
-        readJsonStorage<SavedCar[]>(`drivepro.client.${storageScope}.cars`, []),
-        readJsonStorage<SavedAddress[]>(
-          `drivepro.client.${storageScope}.addresses`,
-          []
-        ),
-        readJsonStorage<EmergencyContact[]>(
-          `drivepro.client.${storageScope}.emergency`,
-          []
-        ),
-        readJsonStorage<ClientAppSettings>(
-          `drivepro.client.${storageScope}.settings`,
-          DEFAULT_SETTINGS
-        )
-      ]);
+      const [cars, addresses, contacts, storedSettings, favDrivers, reviews] =
+        await Promise.all([
+          readJsonStorage<SavedCar[]>(
+            `drivepro.client.${storageScope}.cars`,
+            []
+          ),
+          readJsonStorage<SavedAddress[]>(
+            `drivepro.client.${storageScope}.addresses`,
+            []
+          ),
+          readJsonStorage<EmergencyContact[]>(
+            `drivepro.client.${storageScope}.emergency`,
+            []
+          ),
+          readJsonStorage<ClientAppSettings>(
+            `drivepro.client.${storageScope}.settings`,
+            DEFAULT_SETTINGS
+          ),
+          readJsonStorage<FavouriteDriver[]>(
+            `drivepro.client.${storageScope}.favDrivers`,
+            []
+          ),
+          readJsonStorage<Record<string, TripReview>>(
+            `drivepro.client.${storageScope}.reviews`,
+            {}
+          )
+        ]);
       if (!active) return;
       setSavedCars(Array.isArray(cars) ? cars : []);
       setSavedAddresses(Array.isArray(addresses) ? addresses : []);
       setEmergencyContacts(Array.isArray(contacts) ? contacts : []);
+      setFavouriteDrivers(Array.isArray(favDrivers) ? favDrivers : []);
+      setTripReviews(reviews && typeof reviews === "object" ? reviews : {});
       setAppSettings({
         ...DEFAULT_SETTINGS,
         ...(storedSettings ?? {}),
@@ -591,6 +616,31 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
     [storageScope]
   );
 
+  const toggleFavouriteDriver = useCallback(
+    (driver: FavouriteDriver) => {
+      setFavouriteDrivers((prev) => {
+        const exists = prev.some((d) => d.id === driver.id);
+        const next = exists
+          ? prev.filter((d) => d.id !== driver.id)
+          : [driver, ...prev];
+        writeJsonStorage(`drivepro.client.${storageScope}.favDrivers`, next);
+        return next;
+      });
+    },
+    [storageScope]
+  );
+
+  const saveTripReview = useCallback(
+    (review: TripReview) => {
+      setTripReviews((prev) => {
+        const next = { ...prev, [review.bookingId]: review };
+        writeJsonStorage(`drivepro.client.${storageScope}.reviews`, next);
+        return next;
+      });
+    },
+    [storageScope]
+  );
+
   const markNotificationRead = useCallback((id: string) => {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, read: true } : n))
@@ -741,6 +791,10 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
     emergencyContacts,
     addEmergencyContact,
     removeEmergencyContact,
+    favouriteDrivers,
+    toggleFavouriteDriver,
+    tripReviews,
+    saveTripReview,
     notifications,
     unreadCount,
     markNotificationRead,

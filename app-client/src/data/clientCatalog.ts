@@ -137,6 +137,83 @@ export const OUTSTATION_CORRIDORS: Array<{
   }
 ];
 
+export const DRIVER_SPOKEN_LANGUAGES: Array<{
+  key: "any" | "marathi" | "hindi" | "english";
+  label: string;
+}> = [
+  { key: "any", label: "Any Language" },
+  { key: "marathi", label: "Marathi" },
+  { key: "hindi", label: "Hindi" },
+  { key: "english", label: "English" }
+];
+
+export const VEHICLE_BODY_TYPES: Array<{
+  key: "hatchback" | "sedan" | "suv" | "luxury";
+  label: string;
+}> = [
+  { key: "hatchback", label: "Hatchback" },
+  { key: "sedan", label: "Sedan" },
+  { key: "suv", label: "SUV / MPV" },
+  { key: "luxury", label: "Luxury" }
+];
+
+export const DURATION_USAGE_OPTIONS = [
+  "Point-to-Point",
+  "2 Hours",
+  "4 Hours",
+  "8 Hours",
+  "Full Day (12h)"
+] as const;
+
+export const PUNE_POPULAR_HUBS: Array<{
+  label: string;
+  address: string;
+}> = [
+  {
+    label: "Pune Airport (PNQ)",
+    address: "Pune International Airport (PNQ), Lohegaon, Pune"
+  },
+  {
+    label: "Pune Station",
+    address: "Pune Junction Railway Station, Agarkar Nagar, Pune"
+  },
+  {
+    label: "Hinjewadi Ph 2",
+    address: "Rajiv Gandhi Infotech Park Phase 2, Hinjewadi, Pune"
+  },
+  {
+    label: "Baner",
+    address: "Baner Road, Pune"
+  },
+  {
+    label: "Wakad",
+    address: "Wakad, Pimpri-Chinchwad, Pune"
+  },
+  {
+    label: "Koregaon Park",
+    address: "Koregaon Park, Pune"
+  },
+  {
+    label: "Kharadi EON",
+    address: "EON IT Park, Kharadi, Pune"
+  }
+];
+
+export const TRIP_REVIEW_TAGS = [
+  "Punctual",
+  "Smooth Driving",
+  "Polite & Uniformed",
+  "Good Route Knowledge",
+  "Careful Parking"
+] as const;
+
+export const ONGOING_ISSUE_TYPES = [
+  "Driver delayed",
+  "Pickup location confusion",
+  "Need driver change",
+  "Vehicle or safety concern"
+] as const;
+
 export interface SchedulePresetOption {
   key: string;
   label: string;

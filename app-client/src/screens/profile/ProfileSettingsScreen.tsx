@@ -5,7 +5,10 @@ import { AppIcon } from "../../components/ui/AppIcon";
 import { Badge } from "../../components/ui/Badge";
 import { SectionCard } from "../../components/ui/SectionCard";
 import { useClientApp } from "../../context/ClientAppContext";
-import { APP_LANGUAGE_OPTIONS } from "../../data/clientCatalog";
+import {
+  APP_LANGUAGE_OPTIONS,
+  DRIVER_SPOKEN_LANGUAGES
+} from "../../data/clientCatalog";
 import { theme, typography } from "../../theme/tokens";
 import { ProfilePageHeader } from "./ProfilePageHeader";
 
@@ -99,6 +102,43 @@ export function ProfileSettingsScreen() {
                     ]}
                   >
                     {tx === "manual" ? "Manual" : "Automatic"}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </SectionCard>
+
+        <SectionCard>
+          <Text style={typography.sectionTitle}>
+            Preferred Driver Spoken Language
+          </Text>
+          <Text style={typography.body}>
+            Applied as the default driver language preference on new bookings.
+          </Text>
+          <View style={styles.rowGap}>
+            {DRIVER_SPOKEN_LANGUAGES.map((lang) => {
+              const active = appSettings.preferredDriverLanguage === lang.key;
+              return (
+                <Pressable
+                  key={lang.key}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() =>
+                    updateAppSettings({ preferredDriverLanguage: lang.key })
+                  }
+                  style={[
+                    styles.choiceChip,
+                    active && styles.choiceChipActive
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.choiceText,
+                      active && styles.choiceTextActive
+                    ]}
+                  >
+                    {lang.label}
                   </Text>
                 </Pressable>
               );

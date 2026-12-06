@@ -35,6 +35,8 @@ export function BookingsScreen() {
     activeBookings,
     scheduledBookings,
     historyBookings,
+    bookings,
+    tripReviews,
     selectedBooking,
     setSelectedBooking,
     loadBookingDetails,
@@ -153,6 +155,25 @@ export function BookingsScreen() {
           </View>
         )}
 
+        {userId && bookings.length > 0 && (
+          <View style={styles.statsRow}>
+            <View style={styles.statBox}>
+              <Text style={typography.caption}>Total</Text>
+              <Text style={typography.monoStat}>{bookings.length}</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={typography.caption}>Active</Text>
+              <Text style={typography.monoStat}>{activeBookings.length}</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={typography.caption}>Completed</Text>
+              <Text style={typography.monoStat}>
+                {bookings.filter((b) => b.status === "trip_completed").length}
+              </Text>
+            </View>
+          </View>
+        )}
+
         <View style={styles.filterRow}>
           {(
             [
@@ -245,6 +266,12 @@ export function BookingsScreen() {
                               : "warning"
                           }
                         />
+                        {tripReviews[item.id] && (
+                          <Badge
+                            label={`${tripReviews[item.id].rating}★ Rated`}
+                            tone="secondary"
+                          />
+                        )}
                       </View>
                       <Text style={styles.fareText}>
                         {BRAND_CONFIG.currencySymbol}
@@ -427,5 +454,18 @@ const styles = StyleSheet.create({
   errorText: {
     color: theme.colors.danger,
     fontSize: 13
+  },
+  statsRow: {
+    flexDirection: "row",
+    gap: theme.spacing.sm
+  },
+  statBox: {
+    flex: 1,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    padding: theme.spacing.md,
+    gap: 2
   }
 });
