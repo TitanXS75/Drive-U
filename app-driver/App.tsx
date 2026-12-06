@@ -1,89 +1,74 @@
-import React, { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import React from "react";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import type { Session } from "@supabase/supabase-js";
-import type { Booking } from "@drivepro/shared";
-import { supabase } from "./src/lib/supabase";
-import { TabBar, type DriverTab } from "./src/components/TabBar";
-import { LoginScreen } from "./src/screens/LoginScreen";
-import { JobsScreen } from "./src/screens/JobsScreen";
+import { FloatingTripPill } from "./src/components/FloatingTripPill";
+import { SideNav } from "./src/components/SideNav";
+import { TabBar } from "./src/components/TabBar";
+import { DriverAppProvider, useDriverApp } from "./src/context/DriverAppContext";
 import { ActiveJobScreen } from "./src/screens/ActiveJobScreen";
+import { BookingsScreen } from "./src/screens/BookingsScreen";
 import { EarningsScreen } from "./src/screens/EarningsScreen";
+import { HomeScreen } from "./src/screens/HomeScreen";
+import { LoginScreen } from "./src/screens/LoginScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { theme } from "./src/theme/tokens";
 
+const DESKTOP_BREAKPOINT = 840;
+
+function DriverShell() {
+  const { width } = useWindowDimensions();
+  const isWide = width >= DESKTOP_BREAKPOINT;
+
+  const {
+    showAppShell,
+    activeTab,
+    setActiveTab,
+    myAcceptedTrips,
+    unreadCount
+  } = useDriverApp();
+
+  if (!showAppShell) {
+    return <LoginScreen />;
+  }
+
+  return (
+    <View style={[styles.shell, isWide && styles.shellWide]}>
+      {isWide && <SideNav />}
+
+      <View style={styles.mainArea}>
+        <View style={[styles.content, isWide && styles.contentWide]}>
+          {activeTab === "home" && <HomeScreen />}
+          {activeTab === "bookings" && <BookingsScreen />}
+          {activeTab === "active" && <ActiveJobScreen />}
+          {activeTab === "earnings" && <EarningsScreen />}
+          {activeTab === "profile" && <ProfileScreen />}
+        </View>
+
+        {!isWide && (
+          <View style={styles.floatingDock} pointerEvents="box-none">
+            <FloatingTripPill />
+            <TabBar
+              activeTab={activeTab}
+              onSelect={setActiveTab}
+              activeJobsCount={myAcceptedTrips.length}
+              unreadAlertsCount={unreadCount}
+            />
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
 export default function App() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [browsingGuest, setBrowsingGuest] = useState(false);
-  const [activeTab, setActiveTab] = useState<DriverTab>("jobs");
-  const [selectedJob, setSelectedJob] = useState<Booking | null>(null);
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session ?? null);
-    });
-
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, nextSession) => {
-        setSession(nextSession ?? null);
-        if (nextSession) {
-          setBrowsingGuest(false);
-        }
-      }
-    );
-
-    return () => {
-      listener.subscription.unsubscribe();
-    };
-  }, []);
-
-  const userId = session?.user?.id ?? null;
-  const showAppShell = Boolean(userId) || browsingGuest;
-
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.safe}>
         <StatusBar style="dark" />
-        {!showAppShell ? (
-          <LoginScreen onContinuePreview={() => setBrowsingGuest(true)} />
-        ) : (
-          <View style={styles.shell}>
-            <View style={styles.content}>
-              {activeTab === "jobs" && (
-                <JobsScreen
-                  userId={userId}
-                  onOpenActiveJob={(booking) => {
-                    setSelectedJob(booking);
-                    setActiveTab("active");
-                  }}
-                  onRequireLogin={() => setBrowsingGuest(false)}
-                />
-              )}
-              {activeTab === "active" && (
-                <ActiveJobScreen
-                  userId={userId}
-                  booking={selectedJob}
-                  onUpdated={(next) => setSelectedJob(next)}
-                  onGoToJobs={() => setActiveTab("jobs")}
-                />
-              )}
-              {activeTab === "earnings" && (
-                <EarningsScreen
-                  userId={userId}
-                  onRequireLogin={() => setBrowsingGuest(false)}
-                />
-              )}
-              {activeTab === "profile" && (
-                <ProfileScreen
-                  userId={userId}
-                  onRequireLogin={() => setBrowsingGuest(false)}
-                />
-              )}
-            </View>
-            <TabBar activeTab={activeTab} onSelect={setActiveTab} />
-          </View>
-        )}
+        <DriverAppProvider>
+          <DriverShell />
+        </DriverAppProvider>
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -95,9 +80,32 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.background
   },
   shell: {
-    flex: 1
+    flex: 1,
+    minWidth: 0
+  },
+  shellWide: {
+    flexDirection: "row"
+  },
+  mainArea: {
+    flex: 1,
+    minWidth: 0,
+    overflow: "hidden",
+    position: "relative"
   },
   content: {
-    flex: 1
+    flex: 1,
+    minWidth: 0,
+    overflow: "hidden"
+  },
+  contentWide: {
+    width: "100%",
+    maxWidth: 1120,
+    alignSelf: "center"
+  },
+  floatingDock: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0
   }
 });
