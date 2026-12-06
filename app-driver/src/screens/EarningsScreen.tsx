@@ -1,224 +1,276 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useMemo } from "react";
 import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
-  View
+  View,
+  useWindowDimensions
 } from "react-native";
-import { BRAND_CONFIG, type Booking } from "@drivepro/shared";
-import { supabase } from "../lib/supabase";
-import { theme } from "../theme/tokens";
+import { BRAND_CONFIG } from "@drivepro/shared";
+import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
+import { SectionCard } from "../components/ui/SectionCard";
+import { SegmentedTabs, type SubTabOption } from "../components/ui/SegmentedTabs";
+import { useDriverApp } from "../context/DriverAppContext";
+import { theme, typography } from "../theme/tokens";
+import type { EarningsSubTab } from "../types/driverApp";
 
-interface EarningsScreenProps {
-  userId: string | null;
-  onRequireLogin: () => void;
-}
+export function EarningsScreen() {
+  const { width } = useWindowDimensions();
+  const isWide = width >= 840;
 
-export function EarningsScreen({
-  userId,
-  onRequireLogin
-}: EarningsScreenProps) {
-  const [completed, setCompleted] = useState<Booking[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    userId,
+    setBrowsingGuest,
+    earningsSubTab,
+    setEarningsSubTab,
+    earningsSummary,
+    historyJobs,
+    driverProfile,
+    loadingSync,
+    refreshLiveData
+  } = useDriverApp();
 
-  const loadCompleted = useCallback(async () => {
-    if (!userId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const { data, error: fetchError } = await supabase
-        .from("bookings")
-        .select("*")
-        .eq("driver_id", userId)
-        .eq("status", "trip_completed")
-        .order("completed_at", { ascending: false });
+  const subTabs: Array<SubTabOption<EarningsSubTab>> = useMemo(
+    () => [
+      { key: "overview", label: "Overview", icon: "wallet-outline" },
+      { key: "settlements", label: "Settlements", icon: "receipt-outline" },
+      { key: "score", label: "Approval & Metrics", icon: "ribbon-outline" }
+    ],
+    []
+  );
 
-      if (fetchError) setError(fetchError.message);
-      else setCompleted((data as Booking[]) ?? []);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not load completed trips."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [userId]);
-
-  useEffect(() => {
-    loadCompleted();
-  }, [loadCompleted]);
-
-  if (!userId) {
-    return (
-      <View style={styles.centerState}>
-        <Text style={styles.stateTitle}>Sign in to view earnings</Text>
-        <Text style={styles.stateBody}>
-          Completed trips and Cash/UPI settlement records appear here once
-          signed in.
-        </Text>
-        <Pressable style={styles.primaryBtn} onPress={onRequireLogin}>
-          <Text style={styles.primaryBtnText}>Go to Driver Sign In</Text>
-        </Pressable>
-      </View>
-    );
-  }
+  const completedTrips = useMemo(
+    () => historyJobs.filter((b) => b.status === "trip_completed"),
+    [historyJobs]
+  );
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.heading}>Completed Trips</Text>
-        <Text style={styles.subheading}>
-          Cash and UPI settlement records
+    <View style={styles.root}>
+      <View style={styles.topHeader}>
+        <Text style={typography.title}>Earnings</Text>
+        <Text style={typography.caption}>
+          Completed trip totals &amp; Cash/UPI settlement records
         </Text>
       </View>
 
-      {error && (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
+      {!isWide && (
+        <SegmentedTabs
+          options={subTabs}
+          activeKey={earningsSubTab}
+          onChange={setEarningsSubTab}
+        />
       )}
 
-      {loading && completed.length === 0 ? (
-        <View style={styles.centerState}>
-          <ActivityIndicator color={theme.colors.primary} />
+      {!userId ? (
+        <View style={styles.emptyWrap}>
+          <SectionCard tone="muted">
+            <Text style={typography.sectionTitle}>Sign in to view earnings</Text>
+            <Text style={typography.body}>
+              Your completed trips, total earnings, and Cash/UPI settlement
+              status appear here once signed in.
+            </Text>
+            <Button
+              title="Go to Sign In"
+              variant="primary"
+              onPress={() => setBrowsingGuest(false)}
+            />
+          </SectionCard>
         </View>
       ) : (
-        <FlatList
-          data={completed}
-          keyExtractor={(item) => item.id}
+        <ScrollView
+          contentContainerStyle={styles.scrollBody}
           refreshControl={
-            <RefreshControl refreshing={loading} onRefresh={loadCompleted} />
+            <RefreshControl refreshing={loadingSync} onRefresh={refreshLiveData} />
           }
-          contentContainerStyle={styles.listContent}
-          ListEmptyComponent={
-            <View style={styles.emptyCard}>
-              <Text style={styles.stateTitle}>No completed trips yet</Text>
-              <Text style={styles.stateBody}>
-                Finished trips and showroom handovers will appear here.
-              </Text>
-            </View>
-          }
-          renderItem={({ item }) => (
-            <View style={styles.card}>
-              <View style={styles.topRow}>
-                <Text style={styles.code}>{item.booking_code}</Text>
-                <Text style={styles.amount}>
+        >
+          {earningsSubTab === "overview" && (
+            <>
+              <SectionCard tone="dark">
+                <View style={styles.rowBetween}>
+                  <Text style={styles.darkMuted}>Total Completed Fares</Text>
+                  <Badge
+                    label={`${earningsSummary.completedCount} Trips`}
+                    tone="accent"
+                  />
+                </View>
+                <Text style={styles.heroAmount}>
                   {BRAND_CONFIG.currencySymbol}
-                  {item.final_fare_inr ?? item.estimated_fare_inr}
+                  {earningsSummary.totalEarnedInr.toLocaleString("en-IN")}
+                </Text>
+                <Text style={styles.darkMuted}>
+                  Pending settlement: {BRAND_CONFIG.currencySymbol}
+                  {earningsSummary.pendingSettlementInr.toLocaleString("en-IN")}
+                </Text>
+              </SectionCard>
+
+              <View style={isWide ? styles.wideRow : styles.statsRow}>
+                <SectionCard style={styles.statCard}>
+                  <Text style={typography.caption}>Earned Today</Text>
+                  <Text style={typography.monoStat}>
+                    {BRAND_CONFIG.currencySymbol}
+                    {earningsSummary.todayEarnedInr}
+                  </Text>
+                  <Text style={typography.caption}>
+                    {earningsSummary.todayTripsCount} trips today
+                  </Text>
+                </SectionCard>
+
+                <SectionCard style={styles.statCard}>
+                  <Text style={typography.caption}>Paid Settlements</Text>
+                  <Text style={typography.monoStat}>
+                    {earningsSummary.paidCount}
+                  </Text>
+                  <Text style={typography.caption}>
+                    {earningsSummary.unpaidCount} unpaid
+                  </Text>
+                </SectionCard>
+              </View>
+            </>
+          )}
+
+          {earningsSubTab === "settlements" && (
+            <>
+              {completedTrips.length === 0 ? (
+                <SectionCard tone="muted">
+                  <Text style={typography.sectionTitle}>
+                    No completed trips yet
+                  </Text>
+                  <Text style={typography.body}>
+                    Completed trips and showroom deliveries will appear here
+                    with Cash/UPI settlement status.
+                  </Text>
+                </SectionCard>
+              ) : (
+                completedTrips.map((item) => (
+                  <SectionCard key={item.id}>
+                    <View style={styles.rowBetween}>
+                      <Text style={typography.label}>{item.booking_code}</Text>
+                      <Text style={styles.amountText}>
+                        {BRAND_CONFIG.currencySymbol}
+                        {item.final_fare_inr ?? item.estimated_fare_inr}
+                      </Text>
+                    </View>
+                    <Text style={typography.body} numberOfLines={2}>
+                      {item.pickup_address} → {item.destination_address}
+                    </Text>
+                    <Badge
+                      label={
+                        item.payment_status === "paid"
+                          ? `Paid${
+                              item.payment_method
+                                ? ` (${item.payment_method.toUpperCase()})`
+                                : ""
+                            }`
+                          : "Unpaid"
+                      }
+                      tone={item.payment_status === "paid" ? "accent" : "warning"}
+                    />
+                  </SectionCard>
+                ))
+              )}
+            </>
+          )}
+
+          {earningsSubTab === "score" && (
+            <SectionCard>
+              <Text style={typography.sectionTitle}>
+                Driver Approval &amp; Activity
+              </Text>
+              <View style={styles.rowBetween}>
+                <Text style={typography.body}>KYC Approval Status</Text>
+                <Badge
+                  label={(
+                    driverProfile?.approval_status ?? "pending"
+                  ).toUpperCase()}
+                  tone={
+                    driverProfile?.approval_status === "approved"
+                      ? "accent"
+                      : "warning"
+                  }
+                />
+              </View>
+              <View style={styles.rowBetween}>
+                <Text style={typography.body}>Experience</Text>
+                <Text style={typography.label}>
+                  {driverProfile?.experience_years ?? 0} years
                 </Text>
               </View>
-              <Text style={styles.routeText} numberOfLines={1}>
-                {item.pickup_address} → {item.destination_address}
-              </Text>
-              <Text style={styles.metaText}>
-                Settlement: {item.payment_status === "paid" ? "Paid" : "Unpaid"}
-                {item.payment_method ? ` (${item.payment_method.toUpperCase()})` : ""}
-              </Text>
-            </View>
+              <View style={styles.rowBetween}>
+                <Text style={typography.body}>Transmission Skills</Text>
+                <Text style={typography.label}>
+                  {driverProfile?.transmission_skills?.join(", ") || "Not set"}
+                </Text>
+              </View>
+              <View style={styles.rowBetween}>
+                <Text style={typography.body}>Completed Trips</Text>
+                <Text style={typography.label}>
+                  {earningsSummary.completedCount}
+                </Text>
+              </View>
+            </SectionCard>
           )}
-        />
+        </ScrollView>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
-    padding: theme.spacing.xl,
-    gap: theme.spacing.md
+    minWidth: 0,
+    overflow: "hidden",
+    backgroundColor: theme.colors.background
   },
-  header: { gap: 4 },
-  heading: {
-    fontSize: 24,
-    fontWeight: "700",
-    color: theme.colors.primary
+  topHeader: {
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.md,
+    paddingBottom: theme.spacing.xs
   },
-  subheading: {
-    fontSize: 13.5,
-    color: theme.colors.textSecondary
-  },
-  listContent: {
-    gap: theme.spacing.md,
-    paddingBottom: theme.spacing.xxl
-  },
-  card: {
-    backgroundColor: theme.colors.card,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+  scrollBody: {
     padding: theme.spacing.lg,
-    gap: 6
+    gap: theme.spacing.md,
+    paddingBottom: 108
   },
-  topRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center"
-  },
-  code: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: theme.colors.primary
-  },
-  amount: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: theme.colors.accent
-  },
-  routeText: {
-    fontSize: 13.5,
-    color: theme.colors.textSecondary
-  },
-  metaText: {
-    fontSize: 12.5,
-    fontWeight: "600",
-    color: theme.colors.textSecondary
-  },
-  centerState: {
+  emptyWrap: {
     flex: 1,
     justifyContent: "center",
+    padding: theme.spacing.xl
+  },
+  rowBetween: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    padding: theme.spacing.xxl,
+    gap: theme.spacing.sm
+  },
+  darkMuted: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: theme.colors.onDarkMuted
+  },
+  heroAmount: {
+    fontSize: 32,
+    fontWeight: "800",
+    fontVariant: ["tabular-nums"],
+    color: theme.colors.onDark
+  },
+  statsRow: {
+    flexDirection: "row",
     gap: theme.spacing.md
   },
-  emptyCard: {
-    backgroundColor: theme.colors.card,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: theme.spacing.xl,
-    gap: 6
+  wideRow: {
+    flexDirection: "row",
+    gap: theme.spacing.md
   },
-  stateTitle: {
-    fontSize: 17,
-    fontWeight: "700",
-    color: theme.colors.primary
+  statCard: {
+    flex: 1
   },
-  stateBody: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: theme.colors.textSecondary,
-    textAlign: "center"
-  },
-  primaryBtn: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: theme.radius.md
-  },
-  primaryBtnText: {
-    color: theme.colors.onDark,
-    fontWeight: "700",
-    fontSize: 14
-  },
-  errorBox: {
-    backgroundColor: theme.colors.dangerSoft,
-    padding: 10,
-    borderRadius: theme.radius.sm
-  },
-  errorText: { color: theme.colors.danger, fontSize: 13 }
+  amountText: {
+    fontSize: 16,
+    fontWeight: "800",
+    fontVariant: ["tabular-nums"],
+    color: theme.colors.accent
+  }
 });
