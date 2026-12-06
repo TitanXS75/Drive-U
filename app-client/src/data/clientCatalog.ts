@@ -1,3 +1,105 @@
+import type { TripType } from "@drivepro/shared";
+import type { AppIconName } from "../components/ui/AppIcon";
+import type { TravelMode } from "../types/clientApp";
+
+export interface TravelModeConfig {
+  key: TravelMode;
+  title: string;
+  subtitle: string;
+  badge: string;
+  icon: AppIconName;
+  defaultTripType: TripType;
+  defaultNightTrip: boolean;
+  defaultTiming: "immediate" | "scheduled";
+  suggestedDestination?: string;
+}
+
+export const DRIVE_TRAVEL_MODES: TravelModeConfig[] = [
+  {
+    key: "in_city",
+    title: "In-City Drive",
+    subtitle: "Pune point-to-point or multi-stop errands",
+    badge: "Pune Local",
+    icon: "navigate-outline",
+    defaultTripType: "one_way",
+    defaultNightTrip: false,
+    defaultTiming: "immediate"
+  },
+  {
+    key: "outstation",
+    title: "Outstation",
+    subtitle: "Mumbai, Lonavala, Mahabaleshwar & highway drives",
+    badge: "Intercity",
+    icon: "map-outline",
+    defaultTripType: "round_trip",
+    defaultNightTrip: false,
+    defaultTiming: "scheduled"
+  },
+  {
+    key: "airport",
+    title: "Airport Transfer",
+    subtitle: "On-time Pune Airport (PNQ) pickup or drop",
+    badge: "PNQ Airport",
+    icon: "airplane-outline",
+    defaultTripType: "one_way",
+    defaultNightTrip: false,
+    defaultTiming: "scheduled",
+    suggestedDestination: "Pune International Airport (PNQ), Lohegaon"
+  },
+  {
+    key: "round_trip",
+    title: "Round Trip",
+    subtitle: "Wait-and-return driver for meetings & shopping",
+    badge: "Same Driver",
+    icon: "repeat-outline",
+    defaultTripType: "round_trip",
+    defaultNightTrip: false,
+    defaultTiming: "immediate"
+  },
+  {
+    key: "night_drop",
+    title: "Night Safe Drop",
+    subtitle: "Late-evening & after-party drop in your own car",
+    badge: "After Hours",
+    icon: "moon-outline",
+    defaultTripType: "one_way",
+    defaultNightTrip: true,
+    defaultTiming: "immediate"
+  }
+];
+
+export const OUTSTATION_CORRIDORS: Array<{
+  label: string;
+  destination: string;
+  approxKm: string;
+}> = [
+  {
+    label: "Mumbai / BKC",
+    destination: "Mumbai (BKC / South Mumbai)",
+    approxKm: "155"
+  },
+  {
+    label: "Mumbai Airport (BOM)",
+    destination: "Chhatrapati Shivaji Maharaj Intl Airport (BOM), Mumbai",
+    approxKm: "160"
+  },
+  {
+    label: "Lonavala",
+    destination: "Lonavala, Maharashtra",
+    approxKm: "68"
+  },
+  {
+    label: "Mahabaleshwar",
+    destination: "Mahabaleshwar, Satara",
+    approxKm: "120"
+  },
+  {
+    label: "Nashik",
+    destination: "Nashik, Maharashtra",
+    approxKm: "210"
+  }
+];
+
 export interface SchedulePresetOption {
   key: string;
   label: string;

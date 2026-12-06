@@ -7,6 +7,13 @@ export type BookingsSubTab = "active" | "scheduled" | "history";
 export type GarageSubTab = "cars" | "addresses";
 export type ProfileSubTab = "account" | "safety" | "help";
 
+export type TravelMode =
+  | "in_city"
+  | "outstation"
+  | "airport"
+  | "round_trip"
+  | "night_drop";
+
 export type SavedAddressLabel = "home" | "work" | "other";
 
 export interface SavedCar {
@@ -66,6 +73,7 @@ export interface ClientNotificationItem {
 
 export interface BookingDraftPrefill {
   serviceType: ServiceType;
+  travelMode?: TravelMode;
   pickupAddress?: string;
   destinationAddress?: string;
   estimatedDistanceKm?: string;

@@ -33,11 +33,13 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   {
     key: "home",
-    label: "Book a Driver",
+    label: "Home & Services",
     icon: "compass-outline",
     activeIcon: "compass",
     subItems: [
-      { key: "request", label: "New Request" },
+      { key: "request", label: "Service Hub" },
+      { key: "book_driver", label: "Book Driver" },
+      { key: "book_showroom", label: "Showroom Delivery" },
       { key: "fares", label: "Pune Fare Guide" },
       { key: "updates", label: "Trip Alerts" }
     ]
@@ -237,6 +239,9 @@ export function SideNav() {
     profile,
     activeTab,
     setActiveTab,
+    activeBookingRoute,
+    openBookingRoute,
+    closeBookingRoute,
     homeSubTab,
     setHomeSubTab,
     bookingsSubTab,
@@ -267,6 +272,12 @@ export function SideNav() {
   function getActiveSubKey(tab: ClientTab): string {
     switch (tab) {
       case "home":
+        if (activeBookingRoute?.serviceType === "driver_for_my_car") {
+          return "book_driver";
+        }
+        if (activeBookingRoute?.serviceType === "showroom_delivery") {
+          return "book_showroom";
+        }
         return homeSubTab;
       case "bookings":
         return bookingsSubTab;
@@ -278,6 +289,7 @@ export function SideNav() {
   }
 
   function handlePressTab(tab: ClientTab) {
+    closeBookingRoute();
     if (activeTab === tab) {
       setExpandedTab((prev) => (prev === tab ? null : tab));
     } else {
@@ -291,7 +303,14 @@ export function SideNav() {
     setExpandedTab(tab);
     switch (tab) {
       case "home":
-        setHomeSubTab(subKey as HomeSubTab);
+        if (subKey === "book_driver") {
+          openBookingRoute("driver_for_my_car", "in_city");
+        } else if (subKey === "book_showroom") {
+          openBookingRoute("showroom_delivery");
+        } else {
+          closeBookingRoute();
+          setHomeSubTab(subKey as HomeSubTab);
+        }
         break;
       case "bookings":
         setBookingsSubTab(subKey as BookingsSubTab);

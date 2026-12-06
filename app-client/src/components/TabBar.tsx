@@ -17,7 +17,7 @@ const TABS: Array<{
   icon: AppIconName;
   activeIcon: AppIconName;
 }> = [
-  { key: "home", label: "Book", icon: "compass-outline", activeIcon: "compass" },
+  { key: "home", label: "Home", icon: "compass-outline", activeIcon: "compass" },
   {
     key: "bookings",
     label: "Bookings",

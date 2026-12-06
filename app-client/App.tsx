@@ -9,12 +9,15 @@ import {
   ClientAppProvider,
   useClientApp
 } from "./src/context/ClientAppContext";
+import { BookDriverScreen } from "./src/screens/BookDriverScreen";
+import { BookShowroomScreen } from "./src/screens/BookShowroomScreen";
 import { BookingsScreen } from "./src/screens/BookingsScreen";
 import { GarageScreen } from "./src/screens/GarageScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { theme } from "./src/theme/tokens";
+import type { ClientTab } from "./src/types/clientApp";
 
 const DESKTOP_BREAKPOINT = 840;
 
@@ -26,6 +29,8 @@ function ClientShell() {
     showAppShell,
     activeTab,
     setActiveTab,
+    activeBookingRoute,
+    closeBookingRoute,
     activeBookings,
     unreadCount
   } = useClientApp();
@@ -34,24 +39,40 @@ function ClientShell() {
     return <LoginScreen />;
   }
 
+  const inDedicatedBookingPage =
+    activeTab === "home" && Boolean(activeBookingRoute);
+
+  function handleSelectTab(tab: ClientTab) {
+    closeBookingRoute();
+    setActiveTab(tab);
+  }
+
   return (
     <View style={[styles.shell, isWide && styles.shellWide]}>
       {isWide && <SideNav />}
 
       <View style={styles.mainArea}>
         <View style={[styles.content, isWide && styles.contentWide]}>
-          {activeTab === "home" && <HomeScreen />}
+          {activeTab === "home" && !activeBookingRoute && <HomeScreen />}
+          {activeTab === "home" &&
+            activeBookingRoute?.serviceType === "driver_for_my_car" && (
+              <BookDriverScreen />
+            )}
+          {activeTab === "home" &&
+            activeBookingRoute?.serviceType === "showroom_delivery" && (
+              <BookShowroomScreen />
+            )}
           {activeTab === "bookings" && <BookingsScreen />}
           {activeTab === "garage" && <GarageScreen />}
           {activeTab === "profile" && <ProfileScreen />}
         </View>
 
-        {!isWide && (
+        {!isWide && !inDedicatedBookingPage && (
           <View style={styles.floatingDock} pointerEvents="box-none">
             <FloatingBookingPill />
             <TabBar
               activeTab={activeTab}
-              onSelect={setActiveTab}
+              onSelect={handleSelectTab}
               activeBookingsCount={activeBookings.length}
               unreadAlertsCount={unreadCount}
             />

@@ -31,8 +31,14 @@ import type {
   HomeSubTab,
   ProfileSubTab,
   SavedAddress,
-  SavedCar
+  SavedCar,
+  TravelMode
 } from "../types/clientApp";
+
+export interface ActiveBookingRoute {
+  serviceType: "driver_for_my_car" | "showroom_delivery";
+  travelMode?: TravelMode;
+}
 
 const TERMINAL_STATUSES: ReadonlySet<BookingStatus> = new Set([
   "trip_completed",
@@ -76,6 +82,13 @@ interface ClientAppContextValue {
   bookingDraftPrefill: BookingDraftPrefill | null;
   applyBookingPrefill: (draft: Omit<BookingDraftPrefill, "nonce">) => void;
   clearBookingPrefill: () => void;
+
+  activeBookingRoute: ActiveBookingRoute | null;
+  openBookingRoute: (
+    serviceType: "driver_for_my_car" | "showroom_delivery",
+    travelMode?: TravelMode
+  ) => void;
+  closeBookingRoute: () => void;
 
   savedCars: SavedCar[];
   addSavedCar: (car: Omit<SavedCar, "id">) => void;
@@ -132,6 +145,8 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
 
   const [bookingDraftPrefill, setBookingDraftPrefill] =
     useState<BookingDraftPrefill | null>(null);
+  const [activeBookingRoute, setActiveBookingRoute] =
+    useState<ActiveBookingRoute | null>(null);
 
   const [savedCars, setSavedCars] = useState<SavedCar[]>([]);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
@@ -403,6 +418,10 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
   const applyBookingPrefill = useCallback(
     (draft: Omit<BookingDraftPrefill, "nonce">) => {
       setBookingDraftPrefill({ ...draft, nonce: Date.now() });
+      setActiveBookingRoute({
+        serviceType: draft.serviceType,
+        travelMode: draft.travelMode
+      });
       setActiveTab("home");
       setHomeSubTab("request");
     },
@@ -411,6 +430,22 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
 
   const clearBookingPrefill = useCallback(() => {
     setBookingDraftPrefill(null);
+  }, []);
+
+  const openBookingRoute = useCallback(
+    (
+      serviceType: "driver_for_my_car" | "showroom_delivery",
+      travelMode?: TravelMode
+    ) => {
+      setActiveTab("home");
+      setHomeSubTab("request");
+      setActiveBookingRoute({ serviceType, travelMode });
+    },
+    []
+  );
+
+  const closeBookingRoute = useCallback(() => {
+    setActiveBookingRoute(null);
   }, []);
 
   const addSavedCar = useCallback(
@@ -618,6 +653,9 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
     bookingDraftPrefill,
     applyBookingPrefill,
     clearBookingPrefill,
+    activeBookingRoute,
+    openBookingRoute,
+    closeBookingRoute,
     savedCars,
     addSavedCar,
     removeSavedCar,

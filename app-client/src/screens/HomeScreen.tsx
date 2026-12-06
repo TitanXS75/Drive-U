@@ -1,46 +1,25 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import {
   ActivityIndicator,
   Image,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
-  TextInput,
   View,
   useWindowDimensions
 } from "react-native";
-import {
-  BOOKING_STATUS_LABELS,
-  BRAND_CONFIG,
-  calculateEstimatedFare,
-  driverForMyCarBookingSchema,
-  showroomDeliveryBookingSchema,
-  type BookingTiming,
-  type FareBreakdown,
-  type FareRule,
-  type ServiceType,
-  type TripType
-} from "@drivepro/shared";
+import { BOOKING_STATUS_LABELS, BRAND_CONFIG } from "@drivepro/shared";
 import { AppIcon } from "../components/ui/AppIcon";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { SectionCard } from "../components/ui/SectionCard";
 import { SegmentedTabs, type SubTabOption } from "../components/ui/SegmentedTabs";
 import { useClientApp } from "../context/ClientAppContext";
-import { computePresetIso, SCHEDULE_PRESETS } from "../data/clientCatalog";
-import { supabase } from "../lib/supabase";
+import { DRIVE_TRAVEL_MODES } from "../data/clientCatalog";
 import { theme, typography } from "../theme/tokens";
-import type {
-  BookingDraftPrefill,
-  HomeSubTab,
-  SavedAddress,
-  SavedCar
-} from "../types/clientApp";
+import type { HomeSubTab } from "../types/clientApp";
 
 export function HomeScreen() {
   const { width } = useWindowDimensions();
@@ -54,14 +33,16 @@ export function HomeScreen() {
     setActiveTab,
     setBookingsSubTab,
     setGarageSubTab,
+    setProfileSubTab,
+    profile,
     fareRules,
     loadingRules,
     activeBookings,
     loadBookingDetails,
     savedCars,
     savedAddresses,
-    bookingDraftPrefill,
-    clearBookingPrefill,
+    openBookingRoute,
+    applyBookingPrefill,
     notifications,
     unreadCount,
     markNotificationRead,
@@ -70,18 +51,9 @@ export function HomeScreen() {
     refreshLiveData
   } = useClientApp();
 
-  const [selectedService, setSelectedService] =
-    useState<ServiceType>("driver_for_my_car");
-
-  useEffect(() => {
-    if (bookingDraftPrefill?.serviceType) {
-      setSelectedService(bookingDraftPrefill.serviceType);
-    }
-  }, [bookingDraftPrefill]);
-
   const subTabs: Array<SubTabOption<HomeSubTab>> = useMemo(
     () => [
-      { key: "request", label: "Book a Driver", icon: "car-outline" },
+      { key: "request", label: "Home", icon: "compass-outline" },
       { key: "fares", label: "Fare Guide", icon: "receipt-outline" },
       {
         key: "updates",
@@ -93,37 +65,60 @@ export function HomeScreen() {
     [unreadCount]
   );
 
-  const activeRule = useMemo(
-    () => fareRules.find((r) => r.service_type === selectedService) ?? null,
-    [fareRules, selectedService]
+  const personalRule = useMemo(
+    () => fareRules.find((r) => r.service_type === "driver_for_my_car") ?? null,
+    [fareRules]
+  );
+  const showroomRule = useMemo(
+    () => fareRules.find((r) => r.service_type === "showroom_delivery") ?? null,
+    [fareRules]
   );
 
   const ongoingBooking = activeBookings[0] ?? null;
-
-  async function handleBookingSuccess(timing: BookingTiming) {
-    await refreshLiveData();
-    setBookingsSubTab(timing === "scheduled" ? "scheduled" : "active");
-    setActiveTab("bookings");
-  }
+  const primaryCar =
+    savedCars.find((c) => c.isPrimary) ?? savedCars[0] ?? null;
 
   return (
     <View style={styles.root}>
       <View style={styles.topHeader}>
         <View style={styles.rowBetween}>
           <View style={styles.flex1}>
-            <Text style={typography.title}>{BRAND_CONFIG.appName}</Text>
+            <Text style={typography.title}>
+              {profile?.full_name
+                ? `Hi, ${profile.full_name.split(" ")[0]}`
+                : BRAND_CONFIG.appName}
+            </Text>
             <Text style={typography.caption}>
               {BRAND_CONFIG.defaultCity} ·{" "}
-              {userId ? "Ready to book" : "Guest Preview"}
+              {userId ? "Verified Drivers on Demand" : "Guest Preview"}
             </Text>
           </View>
-          {!userId && (
+          {!userId ? (
             <Button
               title="Sign In"
               variant="accent"
               size="sm"
               onPress={() => setBrowsingGuest(false)}
             />
+          ) : (
+            <Pressable
+              onPress={() => {
+                setGarageSubTab("cars");
+                setActiveTab("garage");
+              }}
+              style={styles.garagePill}
+            >
+              <AppIcon
+                name="car-outline"
+                size={15}
+                color={theme.colors.primary}
+              />
+              <Text style={styles.garagePillText} numberOfLines={1}>
+                {primaryCar
+                  ? `${primaryCar.make} ${primaryCar.model}`
+                  : "Add Car"}
+              </Text>
+            </Pressable>
           )}
         </View>
       </View>
@@ -137,208 +132,385 @@ export function HomeScreen() {
       )}
 
       {homeSubTab === "request" && (
-        <KeyboardAvoidingView
-          style={styles.flex1}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        <ScrollView
+          contentContainerStyle={[
+            styles.scrollBody,
+            !isWide && styles.scrollBodyMobile
+          ]}
+          refreshControl={
+            <RefreshControl
+              refreshing={loadingSync}
+              onRefresh={refreshLiveData}
+            />
+          }
         >
-          <ScrollView
-            contentContainerStyle={[
-              styles.scrollBody,
-              !isWide && styles.scrollBodyMobile
-            ]}
-            keyboardShouldPersistTaps="handled"
-            refreshControl={
-              <RefreshControl
-                refreshing={loadingSync}
-                onRefresh={refreshLiveData}
-              />
-            }
-          >
-            {ongoingBooking && (
-              <SectionCard tone="dark">
-                <View style={styles.rowBetween}>
-                  <Badge
-                    label={BOOKING_STATUS_LABELS[ongoingBooking.status]}
-                    tone="accent"
-                  />
-                  <Text style={styles.darkCode}>
-                    {ongoingBooking.booking_code}
-                  </Text>
-                </View>
-                <Text style={styles.darkHeadline}>
-                  {ongoingBooking.service_type === "showroom_delivery"
-                    ? ongoingBooking.showroom_name ?? "Showroom Delivery"
-                    : "Driver for My Car"}
-                </Text>
-                <Text style={styles.darkSub} numberOfLines={2}>
-                  {ongoingBooking.pickup_address} →{" "}
-                  {ongoingBooking.destination_address}
-                </Text>
-                <Button
-                  title="Track Active Booking"
-                  variant="accent"
-                  size="sm"
-                  icon="navigate-circle"
-                  onPress={() => {
-                    setBookingsSubTab("active");
-                    setActiveTab("bookings");
-                    loadBookingDetails(ongoingBooking);
-                  }}
+          {/* Active Trip Hero Banner */}
+          {ongoingBooking && (
+            <SectionCard tone="dark">
+              <View style={styles.rowBetween}>
+                <Badge
+                  label={BOOKING_STATUS_LABELS[ongoingBooking.status]}
+                  tone="accent"
                 />
-              </SectionCard>
-            )}
+                <Text style={styles.darkCode}>
+                  {ongoingBooking.booking_code}
+                </Text>
+              </View>
+              <Text style={styles.darkHeadline}>
+                {ongoingBooking.service_type === "showroom_delivery"
+                  ? ongoingBooking.showroom_name ?? "Showroom Delivery"
+                  : "Driver for My Car"}
+              </Text>
+              <Text style={styles.darkSub} numberOfLines={2}>
+                {ongoingBooking.pickup_address} →{" "}
+                {ongoingBooking.destination_address}
+              </Text>
+              <Button
+                title="Track Live Trip"
+                variant="accent"
+                size="sm"
+                icon="navigate-circle"
+                onPress={() => {
+                  setBookingsSubTab("active");
+                  setActiveTab("bookings");
+                  loadBookingDetails(ongoingBooking);
+                }}
+              />
+            </SectionCard>
+          )}
 
-            <View style={isWide ? styles.wideGrid : styles.stack}>
-              {/* Left / Top Column: Service Choice + Quick Garage/Places */}
-              <View style={isWide ? styles.wideSideCol : styles.stack}>
-                <View style={styles.serviceSelector}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{
-                      selected: selectedService === "driver_for_my_car"
-                    }}
-                    style={({ pressed }) => [
-                      styles.serviceTab,
-                      selectedService === "driver_for_my_car" &&
-                        styles.serviceTabActive,
-                      pressed && { opacity: 0.9 }
-                    ]}
-                    onPress={() => setSelectedService("driver_for_my_car")}
-                  >
-                    <Image
-                      source={require("../../assets/images/driver-cockpit.jpg")}
-                      style={styles.serviceThumb}
-                      resizeMode="cover"
-                    />
-                    <View style={styles.serviceTabBody}>
-                      <Badge label="Personal Car" tone="accent" />
-                      <Text style={styles.serviceTabTitle}>
-                        Driver for My Car
-                      </Text>
-                      <Text style={styles.serviceTabSub}>
-                        One-way or round trip
-                      </Text>
-                    </View>
-                  </Pressable>
+          {/* Primary Services (Separate Pages) */}
+          <View style={styles.sectionHeaderRow}>
+            <Text style={typography.sectionTitle}>Choose a Service</Text>
+            <Pressable onPress={() => setHomeSubTab("fares")}>
+              <Text style={styles.linkText}>Pune Fare Chart</Text>
+            </Pressable>
+          </View>
 
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{
-                      selected: selectedService === "showroom_delivery"
-                    }}
-                    style={({ pressed }) => [
-                      styles.serviceTab,
-                      selectedService === "showroom_delivery" &&
-                        styles.serviceTabActiveSecondary,
-                      pressed && { opacity: 0.9 }
-                    ]}
-                    onPress={() => setSelectedService("showroom_delivery")}
-                  >
-                    <Image
-                      source={require("../../assets/images/showroom-handover.jpg")}
-                      style={styles.serviceThumb}
-                      resizeMode="cover"
+          <View style={isWide ? styles.wideTwoColWrap : styles.stack}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => openBookingRoute("driver_for_my_car", "in_city")}
+              style={({ pressed }) => [
+                styles.serviceCard,
+                isWide && styles.wideCardHalf,
+                pressed && { opacity: 0.92 }
+              ]}
+            >
+              <Image
+                source={require("../../assets/images/driver-cockpit.jpg")}
+                style={styles.serviceBanner}
+                resizeMode="cover"
+              />
+              <View style={styles.serviceBody}>
+                <View style={styles.rowBetween}>
+                  <Badge label="Personal Car" tone="accent" />
+                  {personalRule && (
+                    <Text style={styles.fromPrice}>
+                      From {BRAND_CONFIG.currencySymbol}
+                      {personalRule.minimum_fare_inr}
+                    </Text>
+                  )}
+                </View>
+                <Text style={typography.sectionTitle}>Driver for My Car</Text>
+                <Text style={typography.body}>
+                  Hire a vetted driver for your own car across Pune, airport
+                  transfers, round trips, or outstation travel.
+                </Text>
+                <View style={styles.serviceCtaRow}>
+                  <Text style={styles.serviceCtaAccent}>Book a Driver</Text>
+                  <AppIcon
+                    name="arrow-forward"
+                    size={16}
+                    color={theme.colors.accent}
+                  />
+                </View>
+              </View>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => openBookingRoute("showroom_delivery")}
+              style={({ pressed }) => [
+                styles.serviceCard,
+                isWide && styles.wideCardHalf,
+                pressed && { opacity: 0.92 }
+              ]}
+            >
+              <Image
+                source={require("../../assets/images/showroom-handover.jpg")}
+                style={styles.serviceBanner}
+                resizeMode="cover"
+              />
+              <View style={styles.serviceBody}>
+                <View style={styles.rowBetween}>
+                  <Badge label="Dealership Handover" tone="secondary" />
+                  {showroomRule && (
+                    <Text style={styles.fromPriceSecondary}>
+                      From {BRAND_CONFIG.currencySymbol}
+                      {showroomRule.minimum_fare_inr}
+                    </Text>
+                  )}
+                </View>
+                <Text style={typography.sectionTitle}>
+                  New Vehicle Showroom Delivery
+                </Text>
+                <Text style={typography.body}>
+                  Verified driver collects your new car from the showroom with
+                  collection &amp; delivery inspection photos.
+                </Text>
+                <View style={styles.serviceCtaRow}>
+                  <Text style={styles.serviceCtaSecondary}>
+                    Schedule Delivery
+                  </Text>
+                  <AppIcon
+                    name="arrow-forward"
+                    size={16}
+                    color={theme.colors.secondary}
+                  />
+                </View>
+              </View>
+            </Pressable>
+          </View>
+
+          {/* DriveU-Inspired Travel Modes */}
+          <View style={styles.sectionHeaderRow}>
+            <Text style={typography.sectionTitle}>Travel Modes</Text>
+            <Text style={typography.caption}>Opens tailored booking</Text>
+          </View>
+
+          <View style={isWide ? styles.wideThreeColWrap : styles.modeGrid}>
+            {DRIVE_TRAVEL_MODES.map((mode) => (
+              <Pressable
+                key={mode.key}
+                accessibilityRole="button"
+                onPress={() => openBookingRoute("driver_for_my_car", mode.key)}
+                style={({ pressed }) => [
+                  styles.modeTile,
+                  isWide ? styles.wideCardThird : styles.modeTileHalf,
+                  pressed && { opacity: 0.85 }
+                ]}
+              >
+                <View style={styles.rowBetween}>
+                  <View style={styles.modeIconWrap}>
+                    <AppIcon
+                      name={mode.icon}
+                      size={18}
+                      color={theme.colors.accent}
                     />
-                    <View style={styles.serviceTabBody}>
-                      <Badge label="Dealership" tone="secondary" />
-                      <Text style={styles.serviceTabTitle}>
-                        Showroom Delivery
-                      </Text>
-                      <Text style={styles.serviceTabSub}>
-                        Photo-verified handover
-                      </Text>
-                    </View>
+                  </View>
+                  <Badge label={mode.badge} tone="neutral" />
+                </View>
+                <Text style={typography.headline}>{mode.title}</Text>
+                <Text style={typography.caption} numberOfLines={2}>
+                  {mode.subtitle}
+                </Text>
+              </Pressable>
+            ))}
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => openBookingRoute("showroom_delivery")}
+              style={({ pressed }) => [
+                styles.modeTile,
+                isWide ? styles.wideCardThird : styles.modeTileHalf,
+                pressed && { opacity: 0.85 }
+              ]}
+            >
+              <View style={styles.rowBetween}>
+                <View style={styles.modeIconWrapSecondary}>
+                  <AppIcon
+                    name="camera-outline"
+                    size={18}
+                    color={theme.colors.secondary}
+                  />
+                </View>
+                <Badge label="Photo Proof" tone="secondary" />
+              </View>
+              <Text style={typography.headline}>Showroom Pickup</Text>
+              <Text style={typography.caption} numberOfLines={2}>
+                New car collection &amp; doorstep handover
+              </Text>
+            </Pressable>
+          </View>
+
+          {/* My Garage & Saved Places Quick Launch */}
+          <View style={isWide ? styles.wideTwoColWrap : styles.stack}>
+            <View style={isWide ? styles.wideCardHalf : undefined}>
+              <SectionCard tone="muted">
+                <View style={styles.rowBetween}>
+                  <Text style={typography.sectionTitle}>My Garage</Text>
+                  <Pressable
+                    onPress={() => {
+                      setGarageSubTab("cars");
+                      setActiveTab("garage");
+                    }}
+                  >
+                    <Text style={styles.linkText}>Manage</Text>
                   </Pressable>
                 </View>
-
-                <SectionCard tone="muted">
-                  <View style={styles.rowBetween}>
-                    <Text style={typography.label}>My Garage &amp; Places</Text>
-                    <Pressable
-                      onPress={() => {
-                        setGarageSubTab(
-                          savedCars.length === 0 ? "cars" : "addresses"
-                        );
-                        setActiveTab("garage");
-                      }}
-                    >
-                      <Text style={styles.linkText}>Manage</Text>
-                    </Pressable>
-                  </View>
-                  <Text style={typography.caption}>
-                    {savedCars.length} saved car
-                    {savedCars.length === 1 ? "" : "s"} ·{" "}
-                    {savedAddresses.length} saved address
-                    {savedAddresses.length === 1 ? "" : "es"}
-                  </Text>
-                  <View style={styles.rowGap}>
+                {primaryCar ? (
+                  <View style={styles.quickSummary}>
+                    <Text style={typography.headline}>
+                      {primaryCar.nickname}
+                    </Text>
+                    <Text style={typography.caption}>
+                      {primaryCar.make} {primaryCar.model} ·{" "}
+                      {primaryCar.transmission === "automatic"
+                        ? "Automatic"
+                        : "Manual"}
+                    </Text>
                     <Button
-                      title="Open My Garage"
+                      title="Book Driver for This Car"
+                      variant="primary"
+                      size="sm"
+                      icon="car-sport-outline"
+                      onPress={() =>
+                        applyBookingPrefill({
+                          serviceType: "driver_for_my_car",
+                          travelMode: "in_city",
+                          vehicleMake: primaryCar.make,
+                          vehicleModel: primaryCar.model,
+                          vehicleTransmission: primaryCar.transmission
+                        })
+                      }
+                    />
+                  </View>
+                ) : (
+                  <View style={styles.quickSummary}>
+                    <Text style={typography.body}>
+                      Save your car&apos;s make, model, and transmission for
+                      faster bookings.
+                    </Text>
+                    <Button
+                      title="Add Your Car"
                       variant="outline"
                       size="sm"
-                      icon="car-outline"
-                      style={styles.flex1}
+                      icon="add"
                       onPress={() => {
                         setGarageSubTab("cars");
                         setActiveTab("garage");
                       }}
                     />
+                  </View>
+                )}
+              </SectionCard>
+            </View>
+
+            <View style={isWide ? styles.wideCardHalf : undefined}>
+              <SectionCard tone="muted">
+                <View style={styles.rowBetween}>
+                  <Text style={typography.sectionTitle}>Saved Places</Text>
+                  <Pressable
+                    onPress={() => {
+                      setGarageSubTab("addresses");
+                      setActiveTab("garage");
+                    }}
+                  >
+                    <Text style={styles.linkText}>Manage</Text>
+                  </Pressable>
+                </View>
+                {savedAddresses.length > 0 ? (
+                  <View style={styles.quickSummary}>
+                    <Text style={typography.caption}>
+                      Tap a place to start a booking from there:
+                    </Text>
+                    <View style={styles.wrapChips}>
+                      {savedAddresses.slice(0, 4).map((addr) => (
+                        <Pressable
+                          key={addr.id}
+                          onPress={() =>
+                            applyBookingPrefill({
+                              serviceType: "driver_for_my_car",
+                              travelMode: "in_city",
+                              pickupAddress: addr.address
+                            })
+                          }
+                          style={styles.placeChip}
+                        >
+                          <AppIcon
+                            name="location-outline"
+                            size={14}
+                            color={theme.colors.accent}
+                          />
+                          <Text style={styles.placeChipText}>
+                            From {addr.label}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                ) : (
+                  <View style={styles.quickSummary}>
+                    <Text style={typography.body}>
+                      Save Home, Work, or frequent Pune spots for one-tap
+                      pickup selection.
+                    </Text>
                     <Button
-                      title="Saved Places"
+                      title="Add Saved Place"
                       variant="outline"
                       size="sm"
                       icon="location-outline"
-                      style={styles.flex1}
                       onPress={() => {
                         setGarageSubTab("addresses");
                         setActiveTab("garage");
                       }}
                     />
                   </View>
-                </SectionCard>
-              </View>
-
-              {/* Right / Main Column: Dedicated Service Form */}
-              <View style={isWide ? styles.wideMainCol : styles.stack}>
-                {selectedService === "driver_for_my_car" ? (
-                  <DriverForMyCarForm
-                    userId={userId}
-                    fareRule={activeRule}
-                    loadingRules={loadingRules}
-                    savedCars={savedCars}
-                    savedAddresses={savedAddresses}
-                    prefill={
-                      bookingDraftPrefill?.serviceType === "driver_for_my_car"
-                        ? bookingDraftPrefill
-                        : null
-                    }
-                    onConsumedPrefill={clearBookingPrefill}
-                    onBookingCreated={handleBookingSuccess}
-                    onRequireLogin={() => setBrowsingGuest(false)}
-                    onOpenFareGuide={() => setHomeSubTab("fares")}
-                  />
-                ) : (
-                  <ShowroomDeliveryForm
-                    userId={userId}
-                    fareRule={activeRule}
-                    loadingRules={loadingRules}
-                    savedCars={savedCars}
-                    savedAddresses={savedAddresses}
-                    prefill={
-                      bookingDraftPrefill?.serviceType === "showroom_delivery"
-                        ? bookingDraftPrefill
-                        : null
-                    }
-                    onConsumedPrefill={clearBookingPrefill}
-                    onBookingCreated={handleBookingSuccess}
-                    onRequireLogin={() => setBrowsingGuest(false)}
-                    onOpenFareGuide={() => setHomeSubTab("fares")}
-                  />
                 )}
+              </SectionCard>
+            </View>
+          </View>
+
+          {/* Trust & Safety Strip */}
+          <SectionCard tone="warm">
+            <View style={styles.rowBetween}>
+              <Text style={typography.sectionTitle}>
+                Built for Safe Pune Drives
+              </Text>
+              <Pressable
+                onPress={() => {
+                  setProfileSubTab("safety");
+                  setActiveTab("profile");
+                }}
+              >
+                <Text style={styles.linkText}>Safety &amp; SOS</Text>
+              </Pressable>
+            </View>
+            <View style={isWide ? styles.wideThreeColWrap : styles.stack}>
+              <View style={styles.trustItem}>
+                <AppIcon
+                  name="shield-checkmark-outline"
+                  size={18}
+                  color={theme.colors.accent}
+                />
+                <Text style={typography.caption}>
+                  KYC-verified drivers approved by Operations
+                </Text>
+              </View>
+              <View style={styles.trustItem}>
+                <AppIcon
+                  name="receipt-outline"
+                  size={18}
+                  color={theme.colors.accent}
+                />
+                <Text style={typography.caption}>
+                  Upfront Pune fare estimate before booking
+                </Text>
+              </View>
+              <View style={styles.trustItem}>
+                <AppIcon
+                  name="cash-outline"
+                  size={18}
+                  color={theme.colors.accent}
+                />
+                <Text style={typography.caption}>
+                  Simple Cash or UPI settlement after trip
+                </Text>
               </View>
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+          </SectionCard>
+        </ScrollView>
       )}
 
       {homeSubTab === "fares" && (
@@ -470,6 +642,22 @@ export function HomeScreen() {
                           {rule.minimum_fare_inr}
                         </Text>
                       </View>
+                      <Button
+                        title={
+                          isShowroom
+                            ? "Schedule Showroom Delivery"
+                            : "Book a Driver"
+                        }
+                        variant={isShowroom ? "secondary" : "accent"}
+                        size="sm"
+                        onPress={() =>
+                          openBookingRoute(
+                            isShowroom
+                              ? "showroom_delivery"
+                              : "driver_for_my_car"
+                          )
+                        }
+                      />
                     </SectionCard>
                   </View>
                 );
@@ -527,852 +715,6 @@ export function HomeScreen() {
   );
 }
 
-interface ServiceFormProps {
-  userId: string | null;
-  fareRule: FareRule | null;
-  loadingRules: boolean;
-  savedCars: SavedCar[];
-  savedAddresses: SavedAddress[];
-  prefill: BookingDraftPrefill | null;
-  onConsumedPrefill: () => void;
-  onBookingCreated: (timing: BookingTiming) => Promise<void>;
-  onRequireLogin: () => void;
-  onOpenFareGuide: () => void;
-}
-
-function DriverForMyCarForm({
-  userId,
-  fareRule,
-  loadingRules,
-  savedCars,
-  savedAddresses,
-  prefill,
-  onConsumedPrefill,
-  onBookingCreated,
-  onRequireLogin,
-  onOpenFareGuide
-}: ServiceFormProps) {
-  const primaryCar =
-    savedCars.find((c) => c.isPrimary) ?? savedCars[0] ?? null;
-
-  const [tripType, setTripType] = useState<TripType>("one_way");
-  const [timing, setTiming] = useState<BookingTiming>("immediate");
-  const [schedulePreset, setSchedulePreset] = useState<string>("in_2h");
-  const [pickupAddress, setPickupAddress] = useState("");
-  const [destinationAddress, setDestinationAddress] = useState("");
-  const [distanceKm, setDistanceKm] = useState("");
-  const [transmissionPref, setTransmissionPref] = useState<
-    "manual" | "automatic"
-  >(primaryCar?.transmission ?? "manual");
-  const [isNightTrip, setIsNightTrip] = useState(false);
-  const [bookingForOther, setBookingForOther] = useState(false);
-  const [otherContact, setOtherContact] = useState("");
-  const [selectedCarLabel, setSelectedCarLabel] = useState<string | null>(
-    primaryCar ? `${primaryCar.make} ${primaryCar.model}` : null
-  );
-  const [notes, setNotes] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!prefill) return;
-    if (prefill.pickupAddress) setPickupAddress(prefill.pickupAddress);
-    if (prefill.destinationAddress)
-      setDestinationAddress(prefill.destinationAddress);
-    if (prefill.estimatedDistanceKm) setDistanceKm(prefill.estimatedDistanceKm);
-    if (prefill.vehicleTransmission)
-      setTransmissionPref(prefill.vehicleTransmission);
-    if (prefill.vehicleMake) {
-      setSelectedCarLabel(
-        `${prefill.vehicleMake} ${prefill.vehicleModel ?? ""}`.trim()
-      );
-    }
-    onConsumedPrefill();
-  }, [prefill, onConsumedPrefill]);
-
-  const parsedKm = Number.parseFloat(distanceKm);
-  const breakdown = useMemo(() => {
-    if (!fareRule || !Number.isFinite(parsedKm) || parsedKm <= 0) return null;
-    return calculateEstimatedFare(fareRule, {
-      serviceType: "driver_for_my_car",
-      distanceKm: parsedKm,
-      tripType,
-      isNightTrip
-    });
-  }, [fareRule, parsedKm, tripType, isNightTrip]);
-
-  function applyCar(car: SavedCar) {
-    setSelectedCarLabel(`${car.make} ${car.model}`.trim());
-    setTransmissionPref(car.transmission);
-  }
-
-  async function handleSubmit() {
-    setError(null);
-    if (!userId) {
-      onRequireLogin();
-      return;
-    }
-
-    const scheduledIso =
-      timing === "scheduled" ? computePresetIso(schedulePreset) : null;
-
-    const noteParts = [
-      `Transmission: ${transmissionPref}`,
-      selectedCarLabel ? `Car: ${selectedCarLabel}` : null,
-      isNightTrip ? "Night window selected" : null,
-      bookingForOther && otherContact.trim()
-        ? `Guest contact: ${otherContact.trim()}`
-        : null,
-      notes.trim() || null
-    ].filter(Boolean);
-
-    const validation = driverForMyCarBookingSchema.safeParse({
-      service_type: "driver_for_my_car",
-      pickup_address: pickupAddress.trim(),
-      destination_address: destinationAddress.trim(),
-      estimated_distance_km: Number.isFinite(parsedKm) ? parsedKm : -1,
-      trip_type: tripType,
-      booking_timing: timing,
-      scheduled_at: scheduledIso,
-      customer_notes: noteParts.join(" · ") || null
-    });
-
-    if (!validation.success) {
-      setError(validation.error.issues[0]?.message ?? "Check booking inputs.");
-      return;
-    }
-    if (!Number.isFinite(parsedKm) || parsedKm <= 0) {
-      setError("Enter a valid estimated distance in km.");
-      return;
-    }
-    if (!breakdown) {
-      setError("Active Pune fare rules are not loaded. Refresh and try again.");
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const { error: insertError } = await supabase.from("bookings").insert({
-        customer_id: userId,
-        service_type: "driver_for_my_car",
-        trip_type: tripType,
-        booking_timing: timing,
-        scheduled_at: scheduledIso,
-        pickup_address: pickupAddress.trim(),
-        destination_address: destinationAddress.trim(),
-        estimated_distance_km: parsedKm,
-        vehicle_transmission: transmissionPref,
-        customer_notes: noteParts.join(" · ") || null,
-        estimated_fare_inr: breakdown.estimatedTotalInr
-      });
-
-      if (insertError) {
-        setError(insertError.message);
-      } else {
-        await onBookingCreated(timing);
-      }
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not submit booking."
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <SectionCard>
-      <View style={styles.rowBetween}>
-        <Text style={typography.sectionTitle}>Driver for My Car</Text>
-        <Badge label="Personal Vehicle" tone="accent" />
-      </View>
-
-      {savedCars.length > 0 && (
-        <View style={styles.quickBlock}>
-          <Text style={typography.caption}>Select from My Garage</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipScroll}
-          >
-            {savedCars.map((car) => {
-              const label = `${car.make} ${car.model}`.trim();
-              const active = selectedCarLabel === label;
-              return (
-                <Pressable
-                  key={car.id}
-                  onPress={() => applyCar(car)}
-                  style={[styles.miniChip, active && styles.miniChipActive]}
-                >
-                  <Text
-                    style={[
-                      styles.miniChipText,
-                      active && styles.miniChipTextActive
-                    ]}
-                  >
-                    {car.nickname || label} ({car.transmission})
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
-      )}
-
-      <Text style={typography.label}>Trip Type</Text>
-      <View style={styles.chipRow}>
-        {(
-          [
-            { key: "one_way", label: "One-Way" },
-            { key: "round_trip", label: "Round Trip" }
-          ] as const
-        ).map((opt) => (
-          <Pressable
-            key={opt.key}
-            style={[styles.chip, tripType === opt.key && styles.chipActive]}
-            onPress={() => setTripType(opt.key)}
-          >
-            <Text
-              style={[
-                styles.chipText,
-                tripType === opt.key && styles.chipTextActive
-              ]}
-            >
-              {opt.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <Text style={typography.label}>When do you need the driver?</Text>
-      <View style={styles.chipRow}>
-        {(
-          [
-            { key: "immediate", label: "Immediate" },
-            { key: "scheduled", label: "Book for Later" }
-          ] as const
-        ).map((opt) => (
-          <Pressable
-            key={opt.key}
-            style={[styles.chip, timing === opt.key && styles.chipActive]}
-            onPress={() => setTiming(opt.key)}
-          >
-            <Text
-              style={[
-                styles.chipText,
-                timing === opt.key && styles.chipTextActive
-              ]}
-            >
-              {opt.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      {timing === "scheduled" && (
-        <View style={styles.quickBlock}>
-          <Text style={typography.caption}>Select pickup window</Text>
-          <View style={styles.wrapChips}>
-            {SCHEDULE_PRESETS.map((p) => {
-              const active = schedulePreset === p.key;
-              return (
-                <Pressable
-                  key={p.key}
-                  onPress={() => setSchedulePreset(p.key)}
-                  style={[styles.miniChip, active && styles.miniChipActive]}
-                >
-                  <Text
-                    style={[
-                      styles.miniChipText,
-                      active && styles.miniChipTextActive
-                    ]}
-                  >
-                    {p.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-      )}
-
-      <Text style={typography.label}>Pickup Address</Text>
-      {savedAddresses.length > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipScroll}
-        >
-          {savedAddresses.map((addr) => (
-            <Pressable
-              key={`pu-${addr.id}`}
-              onPress={() => setPickupAddress(addr.address)}
-              style={styles.miniChip}
-            >
-              <Text style={styles.miniChipText}>Pickup: {addr.label}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      )}
-      <TextInput
-        style={styles.input}
-        value={pickupAddress}
-        onChangeText={setPickupAddress}
-        placeholder="e.g. Wakad, Pune"
-        placeholderTextColor={theme.colors.textMuted}
-      />
-
-      <Text style={typography.label}>Destination Address</Text>
-      {savedAddresses.length > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipScroll}
-        >
-          {savedAddresses.map((addr) => (
-            <Pressable
-              key={`dr-${addr.id}`}
-              onPress={() => setDestinationAddress(addr.address)}
-              style={styles.miniChip}
-            >
-              <Text style={styles.miniChipText}>Drop: {addr.label}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      )}
-      <TextInput
-        style={styles.input}
-        value={destinationAddress}
-        onChangeText={setDestinationAddress}
-        placeholder="e.g. Pune Airport, Lohegaon"
-        placeholderTextColor={theme.colors.textMuted}
-      />
-
-      <View style={styles.rowGap}>
-        <View style={styles.flex1}>
-          <Text style={typography.label}>Est. Distance (km)</Text>
-          <TextInput
-            style={styles.input}
-            value={distanceKm}
-            onChangeText={setDistanceKm}
-            placeholder="e.g. 22"
-            placeholderTextColor={theme.colors.textMuted}
-            keyboardType="decimal-pad"
-          />
-        </View>
-        <View style={styles.flex1}>
-          <Text style={typography.label}>Car Transmission</Text>
-          <View style={styles.chipRow}>
-            {(["manual", "automatic"] as const).map((tx) => (
-              <Pressable
-                key={tx}
-                style={[
-                  styles.chip,
-                  transmissionPref === tx && styles.chipActive
-                ]}
-                onPress={() => setTransmissionPref(tx)}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    transmissionPref === tx && styles.chipTextActive
-                  ]}
-                >
-                  {tx === "manual" ? "Manual" : "Auto"}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-      </View>
-
-      <View style={styles.toggleRow}>
-        <View style={styles.flex1}>
-          <Text style={typography.label}>Night Trip Window</Text>
-          <Text style={typography.caption}>
-            Applies night surcharge when travelling late hours
-          </Text>
-        </View>
-        <Switch value={isNightTrip} onValueChange={setIsNightTrip} />
-      </View>
-
-      <View style={styles.toggleRow}>
-        <View style={styles.flex1}>
-          <Text style={typography.label}>Booking for Someone Else</Text>
-          <Text style={typography.caption}>
-            Add passenger name &amp; contact for the driver
-          </Text>
-        </View>
-        <Switch value={bookingForOther} onValueChange={setBookingForOther} />
-      </View>
-
-      {bookingForOther && (
-        <TextInput
-          style={styles.input}
-          value={otherContact}
-          onChangeText={setOtherContact}
-          placeholder="Passenger name & +91 mobile"
-          placeholderTextColor={theme.colors.textMuted}
-        />
-      )}
-
-      <Text style={typography.label}>Driver Instructions (optional)</Text>
-      <TextInput
-        style={styles.input}
-        value={notes}
-        onChangeText={setNotes}
-        placeholder="Gate code, parking floor, or timing notes"
-        placeholderTextColor={theme.colors.textMuted}
-      />
-
-      <FareEstimateBox
-        loading={loadingRules}
-        breakdown={breakdown}
-        isSignedIn={Boolean(userId)}
-        onOpenFareGuide={onOpenFareGuide}
-      />
-
-      {error && (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      )}
-
-      <Button
-        title={userId ? "Submit Driver Request" : "Sign In to Book"}
-        variant="accent"
-        size="lg"
-        icon="checkmark-circle"
-        loading={submitting}
-        onPress={handleSubmit}
-      />
-    </SectionCard>
-  );
-}
-
-function ShowroomDeliveryForm({
-  userId,
-  fareRule,
-  loadingRules,
-  savedCars,
-  savedAddresses,
-  prefill,
-  onConsumedPrefill,
-  onBookingCreated,
-  onRequireLogin,
-  onOpenFareGuide
-}: ServiceFormProps) {
-  const [showroomName, setShowroomName] = useState("");
-  const [pickupAddress, setPickupAddress] = useState("");
-  const [destinationAddress, setDestinationAddress] = useState("");
-  const [vehicleMake, setVehicleMake] = useState("");
-  const [vehicleModel, setVehicleModel] = useState("");
-  const [transmission, setTransmission] = useState<"manual" | "automatic">(
-    "automatic"
-  );
-  const [schedulePreset, setSchedulePreset] = useState<string>("tomorrow_9am");
-  const [distanceKm, setDistanceKm] = useState("");
-  const [isNightTrip, setIsNightTrip] = useState(false);
-  const [vehicleNotes, setVehicleNotes] = useState("");
-  const [customerNotes, setCustomerNotes] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!prefill) return;
-    if (prefill.showroomName) setShowroomName(prefill.showroomName);
-    if (prefill.pickupAddress) setPickupAddress(prefill.pickupAddress);
-    if (prefill.destinationAddress)
-      setDestinationAddress(prefill.destinationAddress);
-    if (prefill.vehicleMake) setVehicleMake(prefill.vehicleMake);
-    if (prefill.vehicleModel) setVehicleModel(prefill.vehicleModel);
-    if (prefill.vehicleTransmission)
-      setTransmission(prefill.vehicleTransmission);
-    if (prefill.estimatedDistanceKm) setDistanceKm(prefill.estimatedDistanceKm);
-    onConsumedPrefill();
-  }, [prefill, onConsumedPrefill]);
-
-  const parsedKm = Number.parseFloat(distanceKm);
-  const breakdown = useMemo(() => {
-    if (!fareRule || !Number.isFinite(parsedKm) || parsedKm <= 0) return null;
-    return calculateEstimatedFare(fareRule, {
-      serviceType: "showroom_delivery",
-      distanceKm: parsedKm,
-      isNightTrip
-    });
-  }, [fareRule, parsedKm, isNightTrip]);
-
-  async function handleSubmit() {
-    setError(null);
-    if (!userId) {
-      onRequireLogin();
-      return;
-    }
-
-    const scheduledIso = computePresetIso(schedulePreset);
-    const validation = showroomDeliveryBookingSchema.safeParse({
-      service_type: "showroom_delivery",
-      showroom_name: showroomName.trim(),
-      pickup_address: pickupAddress.trim(),
-      destination_address: destinationAddress.trim(),
-      estimated_distance_km: Number.isFinite(parsedKm) ? parsedKm : -1,
-      vehicle_make: vehicleMake.trim(),
-      vehicle_model: vehicleModel.trim(),
-      vehicle_transmission: transmission,
-      vehicle_notes: vehicleNotes.trim() || null,
-      booking_timing: "scheduled",
-      scheduled_at: scheduledIso,
-      customer_notes: customerNotes.trim() || null
-    });
-
-    if (!validation.success) {
-      setError(
-        validation.error.issues[0]?.message ?? "Complete showroom details."
-      );
-      return;
-    }
-    if (!Number.isFinite(parsedKm) || parsedKm <= 0) {
-      setError("Enter a valid estimated distance in km.");
-      return;
-    }
-    if (!breakdown) {
-      setError("Active Pune fare rules are not loaded. Refresh and try again.");
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const { error: insertError } = await supabase.from("bookings").insert({
-        customer_id: userId,
-        service_type: "showroom_delivery",
-        booking_timing: "scheduled",
-        scheduled_at: scheduledIso,
-        showroom_name: showroomName.trim(),
-        pickup_address: pickupAddress.trim(),
-        destination_address: destinationAddress.trim(),
-        vehicle_make: vehicleMake.trim(),
-        vehicle_model: vehicleModel.trim(),
-        vehicle_transmission: transmission,
-        vehicle_notes: vehicleNotes.trim() || null,
-        customer_notes: customerNotes.trim() || null,
-        estimated_distance_km: parsedKm,
-        estimated_fare_inr: breakdown.estimatedTotalInr
-      });
-
-      if (insertError) {
-        setError(insertError.message);
-      } else {
-        await onBookingCreated("scheduled");
-      }
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not submit delivery."
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <SectionCard>
-      <View style={styles.rowBetween}>
-        <Text style={typography.sectionTitle}>New Vehicle Showroom Delivery</Text>
-        <Badge label="Photo Handover" tone="secondary" />
-      </View>
-
-      {savedCars.length > 0 && (
-        <View style={styles.quickBlock}>
-          <Text style={typography.caption}>Quick-fill vehicle from Garage</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipScroll}
-          >
-            {savedCars.map((car) => (
-              <Pressable
-                key={`sr-${car.id}`}
-                onPress={() => {
-                  setVehicleMake(car.make);
-                  setVehicleModel(car.model);
-                  setTransmission(car.transmission);
-                }}
-                style={styles.miniChip}
-              >
-                <Text style={styles.miniChipText}>
-                  {car.make} {car.model}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-      )}
-
-      <Text style={typography.label}>Showroom / Dealership Name</Text>
-      <TextInput
-        style={styles.input}
-        value={showroomName}
-        onChangeText={setShowroomName}
-        placeholder="e.g. Dealership Name, Baner"
-        placeholderTextColor={theme.colors.textMuted}
-      />
-
-      <Text style={typography.label}>Showroom Pickup Address</Text>
-      <TextInput
-        style={styles.input}
-        value={pickupAddress}
-        onChangeText={setPickupAddress}
-        placeholder="Dealership pickup address"
-        placeholderTextColor={theme.colors.textMuted}
-      />
-
-      <Text style={typography.label}>Delivery Address</Text>
-      {savedAddresses.length > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipScroll}
-        >
-          {savedAddresses.map((addr) => (
-            <Pressable
-              key={`sr-addr-${addr.id}`}
-              onPress={() => setDestinationAddress(addr.address)}
-              style={styles.miniChip}
-            >
-              <Text style={styles.miniChipText}>Deliver to: {addr.label}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      )}
-      <TextInput
-        style={styles.input}
-        value={destinationAddress}
-        onChangeText={setDestinationAddress}
-        placeholder="Home or office delivery address"
-        placeholderTextColor={theme.colors.textMuted}
-      />
-
-      <View style={styles.rowGap}>
-        <View style={styles.flex1}>
-          <Text style={typography.label}>Vehicle Make</Text>
-          <TextInput
-            style={styles.input}
-            value={vehicleMake}
-            onChangeText={setVehicleMake}
-            placeholder="e.g. Tata"
-            placeholderTextColor={theme.colors.textMuted}
-          />
-        </View>
-        <View style={styles.flex1}>
-          <Text style={typography.label}>Vehicle Model</Text>
-          <TextInput
-            style={styles.input}
-            value={vehicleModel}
-            onChangeText={setVehicleModel}
-            placeholder="e.g. Nexon"
-            placeholderTextColor={theme.colors.textMuted}
-          />
-        </View>
-      </View>
-
-      <Text style={typography.label}>Transmission</Text>
-      <View style={styles.chipRow}>
-        {(["automatic", "manual"] as const).map((tx) => (
-          <Pressable
-            key={tx}
-            style={[styles.chip, transmission === tx && styles.chipActive]}
-            onPress={() => setTransmission(tx)}
-          >
-            <Text
-              style={[
-                styles.chipText,
-                transmission === tx && styles.chipTextActive
-              ]}
-            >
-              {tx === "automatic" ? "Automatic" : "Manual"}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <Text style={typography.label}>Preferred Delivery Slot</Text>
-      <View style={styles.wrapChips}>
-        {SCHEDULE_PRESETS.map((p) => {
-          const active = schedulePreset === p.key;
-          return (
-            <Pressable
-              key={`sr-${p.key}`}
-              onPress={() => setSchedulePreset(p.key)}
-              style={[styles.miniChip, active && styles.miniChipActive]}
-            >
-              <Text
-                style={[
-                  styles.miniChipText,
-                  active && styles.miniChipTextActive
-                ]}
-              >
-                {p.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <Text style={typography.label}>Estimated Distance (km)</Text>
-      <TextInput
-        style={styles.input}
-        value={distanceKm}
-        onChangeText={setDistanceKm}
-        placeholder="e.g. 15"
-        placeholderTextColor={theme.colors.textMuted}
-        keyboardType="decimal-pad"
-      />
-
-      <View style={styles.toggleRow}>
-        <View style={styles.flex1}>
-          <Text style={typography.label}>Night Delivery Window</Text>
-          <Text style={typography.caption}>
-            Applies night surcharge if scheduled late
-          </Text>
-        </View>
-        <Switch value={isNightTrip} onValueChange={setIsNightTrip} />
-      </View>
-
-      <Text style={typography.label}>
-        Variant / VIN / Temp Plate Ref (optional)
-      </Text>
-      <TextInput
-        style={styles.input}
-        value={vehicleNotes}
-        onChangeText={setVehicleNotes}
-        placeholder="e.g. White XZ+ / Gate pass reference"
-        placeholderTextColor={theme.colors.textMuted}
-      />
-
-      <Text style={typography.label}>
-        Dealership Contact / Instructions (optional)
-      </Text>
-      <TextInput
-        style={styles.input}
-        value={customerNotes}
-        onChangeText={setCustomerNotes}
-        placeholder="Sales advisor name or gate handover instructions"
-        placeholderTextColor={theme.colors.textMuted}
-      />
-
-      <FareEstimateBox
-        loading={loadingRules}
-        breakdown={breakdown}
-        isSignedIn={Boolean(userId)}
-        onOpenFareGuide={onOpenFareGuide}
-      />
-
-      {error && (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      )}
-
-      <Button
-        title={userId ? "Submit Showroom Delivery" : "Sign In to Book"}
-        variant="secondary"
-        size="lg"
-        icon="camera"
-        loading={submitting}
-        onPress={handleSubmit}
-      />
-    </SectionCard>
-  );
-}
-
-function FareEstimateBox({
-  loading,
-  breakdown,
-  isSignedIn,
-  onOpenFareGuide
-}: {
-  loading: boolean;
-  breakdown: FareBreakdown | null;
-  isSignedIn: boolean;
-  onOpenFareGuide: () => void;
-}) {
-  const [expanded, setExpanded] = useState(false);
-
-  return (
-    <View style={styles.fareBox}>
-      <View style={styles.rowBetween}>
-        <View>
-          <Text style={typography.label}>Upfront Estimate</Text>
-          <Pressable onPress={onOpenFareGuide}>
-            <Text style={styles.linkText}>View Pune Fare Chart</Text>
-          </Pressable>
-        </View>
-        {loading ? (
-          <ActivityIndicator size="small" color={theme.colors.primary} />
-        ) : breakdown ? (
-          <View style={styles.fareRight}>
-            <Text style={styles.fareValue}>
-              {BRAND_CONFIG.currencySymbol}
-              {breakdown.estimatedTotalInr}
-            </Text>
-            <Pressable onPress={() => setExpanded((v) => !v)}>
-              <Text style={styles.linkText}>
-                {expanded ? "Hide Breakup" : "See Breakup"}
-              </Text>
-            </Pressable>
-          </View>
-        ) : (
-          <Text style={styles.fareUnavailable}>
-            {isSignedIn
-              ? "Enter distance for live estimate"
-              : "Sign in to load Pune fare rules"}
-          </Text>
-        )}
-      </View>
-
-      {expanded && breakdown && (
-        <View style={styles.breakupList}>
-          <View style={styles.fareGridRow}>
-            <Text style={typography.caption}>Base Fare</Text>
-            <Text style={typography.caption}>
-              {BRAND_CONFIG.currencySymbol}
-              {breakdown.baseFareInr}
-            </Text>
-          </View>
-          {breakdown.extraDistanceFeeInr > 0 && (
-            <View style={styles.fareGridRow}>
-              <Text style={typography.caption}>
-                Distance &amp; Trip Factor
-              </Text>
-              <Text style={typography.caption}>
-                {BRAND_CONFIG.currencySymbol}
-                {breakdown.extraDistanceFeeInr}
-              </Text>
-            </View>
-          )}
-          {breakdown.showroomHandlingFeeInr > 0 && (
-            <View style={styles.fareGridRow}>
-              <Text style={typography.caption}>Showroom Handling Fee</Text>
-              <Text style={typography.caption}>
-                {BRAND_CONFIG.currencySymbol}
-                {breakdown.showroomHandlingFeeInr}
-              </Text>
-            </View>
-          )}
-          {breakdown.nightSurchargeInr > 0 && (
-            <View style={styles.fareGridRow}>
-              <Text style={typography.caption}>Night Surcharge</Text>
-              <Text style={typography.caption}>
-                {BRAND_CONFIG.currencySymbol}
-                {breakdown.nightSurchargeInr}
-              </Text>
-            </View>
-          )}
-        </View>
-      )}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   root: {
     flex: 1,
@@ -1394,38 +736,36 @@ const styles = StyleSheet.create({
     paddingBottom: 112
   },
   stack: { gap: theme.spacing.md },
-  wideGrid: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: theme.spacing.lg
-  },
-  wideSideCol: {
-    width: 340,
-    gap: theme.spacing.md
-  },
-  wideMainCol: {
-    flex: 1,
-    gap: theme.spacing.md
-  },
-  wideTwoColWrap: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: theme.spacing.md
-  },
-  wideCardHalf: {
-    width: "48.8%"
-  },
   rowBetween: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     gap: theme.spacing.sm
   },
-  rowGap: {
+  sectionHeaderRow: {
     flexDirection: "row",
-    gap: theme.spacing.sm
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 4
   },
   flex1: { flex: 1 },
+  garagePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: theme.radius.pill,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.card,
+    maxWidth: 160
+  },
+  garagePillText: {
+    fontSize: 12.5,
+    fontWeight: "600",
+    color: theme.colors.textPrimary
+  },
   darkCode: {
     fontSize: 12.5,
     fontWeight: "700",
@@ -1441,148 +781,131 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: theme.colors.onDarkMuted
   },
-  serviceSelector: {
+  wideTwoColWrap: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: theme.spacing.md
   },
-  serviceTab: {
-    flex: 1,
+  wideCardHalf: {
+    width: "48.8%"
+  },
+  wideThreeColWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: theme.spacing.md
+  },
+  wideCardThird: {
+    width: "31.8%"
+  },
+  serviceCard: {
+    backgroundColor: theme.colors.card,
     borderRadius: theme.radius.lg,
     borderCurve: "continuous",
     borderWidth: 1,
     borderColor: theme.colors.border,
-    backgroundColor: theme.colors.card,
-    overflow: "hidden"
+    overflow: "hidden",
+    boxShadow: theme.shadows.card
   },
-  serviceTabActive: {
-    borderColor: theme.colors.accent,
-    borderWidth: 2,
-    backgroundColor: theme.colors.accentSoft
-  },
-  serviceTabActiveSecondary: {
-    borderColor: theme.colors.secondary,
-    borderWidth: 2,
-    backgroundColor: theme.colors.secondarySoft
-  },
-  serviceThumb: {
+  serviceBanner: {
     width: "100%",
-    height: 82
+    height: 126
   },
-  serviceTabBody: {
-    padding: theme.spacing.md,
-    gap: 4
+  serviceBody: {
+    padding: theme.spacing.lg,
+    gap: 6
   },
-  serviceTabTitle: {
+  fromPrice: {
+    fontSize: 13,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+    color: theme.colors.accent
+  },
+  fromPriceSecondary: {
+    fontSize: 13,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+    color: theme.colors.secondary
+  },
+  serviceCtaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 6
+  },
+  serviceCtaAccent: {
     fontSize: 14,
     fontWeight: "700",
-    color: theme.colors.textPrimary,
-    marginTop: 2
+    color: theme.colors.accent
   },
-  serviceTabSub: {
-    fontSize: 12,
-    color: theme.colors.textSecondary
+  serviceCtaSecondary: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: theme.colors.secondary
   },
-  quickBlock: {
-    gap: 6
+  modeGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: theme.spacing.sm
   },
-  chipScroll: {
-    gap: 6
+  modeTile: {
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.lg,
+    borderCurve: "continuous",
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    padding: theme.spacing.md,
+    gap: 6,
+    boxShadow: theme.shadows.card
+  },
+  modeTileHalf: {
+    width: "48.6%"
+  },
+  modeIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: theme.colors.accentSoft,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  modeIconWrapSecondary: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: theme.colors.secondarySoft,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  quickSummary: {
+    gap: 8
   },
   wrapChips: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 6
   },
-  miniChip: {
+  placeChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
     paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: theme.radius.pill,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surfaceMuted
+    backgroundColor: theme.colors.card
   },
-  miniChipActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary
-  },
-  miniChipText: {
-    fontSize: 12,
+  placeChipText: {
+    fontSize: 12.5,
     fontWeight: "600",
     color: theme.colors.textPrimary
   },
-  miniChipTextActive: {
-    color: theme.colors.onDark
-  },
-  chipRow: {
-    flexDirection: "row",
-    gap: theme.spacing.sm
-  },
-  chip: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: theme.radius.md,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    alignItems: "center",
-    backgroundColor: theme.colors.background
-  },
-  chipActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary
-  },
-  chipText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: theme.colors.textSecondary
-  },
-  chipTextActive: {
-    color: theme.colors.onDark
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    fontSize: 14.5,
-    color: theme.colors.textPrimary,
-    backgroundColor: theme.colors.background
-  },
-  toggleRow: {
+  trustItem: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: theme.spacing.md,
-    paddingVertical: 4
-  },
-  fareBox: {
-    marginTop: 4,
-    padding: theme.spacing.md,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.surfaceMuted,
-    gap: theme.spacing.sm
-  },
-  fareRight: {
-    alignItems: "flex-end"
-  },
-  fareValue: {
-    fontSize: 20,
-    fontWeight: "800",
-    fontVariant: ["tabular-nums"],
-    color: theme.colors.accent
-  },
-  fareUnavailable: {
+    gap: 8,
     flex: 1,
-    textAlign: "right",
-    fontSize: 12,
-    color: theme.colors.textSecondary
-  },
-  breakupList: {
-    paddingTop: theme.spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-    gap: 4
+    minWidth: 180
   },
   fareGridRow: {
     flexDirection: "row",
@@ -1599,14 +922,5 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: "700",
     color: theme.colors.secondary
-  },
-  errorBox: {
-    backgroundColor: theme.colors.dangerSoft,
-    padding: 10,
-    borderRadius: theme.radius.sm
-  },
-  errorText: {
-    color: theme.colors.danger,
-    fontSize: 13
   }
 });
